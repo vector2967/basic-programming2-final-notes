@@ -1,0 +1,859 @@
+<section class="week" id="w7">
+<h2>7장 · 예외처리 (7.5~7.6)</h2>
+<p>예외의 <b>감지와 처리</b>, <code>raise</code>, 예외 클래스 계층(부모 예외로 자식 예외를 잡음), <code>try / except / else / finally</code>의 <b>실행 순서</b>, <code>except ... as</code>, 예외 <b>전파</b>, <code>with</code>문, 사용자 정의 예외, <code>logging</code>, analyzedata.py 전파 시나리오, 실습 7-3·7-4. 시험에는 "이 코드의 출력은?"(어떤 except가 잡는가, else/finally가 언제 도는가)이 가장 많이 나올 만하다.</p>
+
+<h3 id="w7-intro">7-1) 예외처리란 — 감지(detection)와 처리(handling)</h3>
+<div class="box def"><div class="lbl">정의</div>
+프로그램 오류 대응에는 두 측면이 있다: 오류를 <b>감지(detection)</b>하는 것과 그 오류를 <b>처리(handling)</b>하는 것.<br>
+예: <code>open()</code>은 없는 파일을 읽으려는 시도를 <b>감지</b>할 수는 있지만, 그 오류를 어떻게 처리할지(프로그램 종료? 다른 파일명 요청?) 스스로 결정할 수는 없다.<br>
+<b>예외(exception) 처리</b>: 오류 감지 지점으로부터 오류를 처리할 수 있는 <b>처리기(handler)</b>로 제어권을 전달하는 메커니즘. 예외가 발생하면 <b>정상적인 제어 흐름이 중단</b>된다(회로 차단기에 비유).</div>
+<table>
+<tr><th>구분</th><th>담당</th><th>예 (analyzedata.py)</th></tr>
+<tr><td>감지</td><td>문제를 발견하고 예외를 <b>발생</b>(raise)시키는 코드</td><td><code>int()</code>, <code>open()</code>, <code>readData</code>의 <code>raise RuntimeError</code></td></tr>
+<tr><td>처리</td><td>예외를 <b>잡아서</b>(except) 대응하는 코드</td><td><code>main()</code>의 <code>except</code> 절</td></tr>
+</table>
+<div class="box tip"><div class="lbl">시험 포인트</div>감지하는 곳과 처리하는 곳은 <b>보통 다르다</b>. 예외는 처리기를 만날 때까지 호출자 쪽으로 거슬러 올라간다(전파). 예외 = "실행 중 발생한 오류 상황을 나타내는 <b>객체</b>".</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 1</span> 슬라이드에서 말하는 프로그램 오류 대응의 두 측면은?
+<ol class="ch" data-a="3"><li>컴파일(compile)과 실행(run)</li><li>선언(declaration)과 호출(call)</li><li>감지(detection)와 처리(handling)</li><li>열기(open)와 닫기(close)</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ 감지(detection)와 처리(handling)</p><p>해설: 오류를 알아채는 것(감지)과 어떻게 대응할지 정하는 것(처리)은 별개의 일이다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">OX 1</span> <code>open()</code> 함수는 없는 파일을 열려는 시도를 감지할 수 있지만, 그 오류를 어떻게 처리할지(종료할지, 파일명을 다시 물을지)는 스스로 결정할 수 없다.
+<ol class="ch ox" data-a="1"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: O</p><p>해설: 슬라이드 예시 그대로. 그래서 <code>open()</code>은 예외를 발생시키고, 처리 방법은 호출한 쪽의 except가 정한다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 1</span> 예외 처리는 오류가 감지된 지점에서 오류를 처리할 수 있는 ( &nbsp; )(으)로 제어권을 전달하는 메커니즘이다. 빈칸의 용어는?</summary>
+<div class="sol"><p class="ans">답: 처리기(handler)</p><p>해설: 파이썬에서 처리기는 <code>except</code> 절이다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 2</span> 예외가 발생했을 때 일어나는 일로 옳은 것은?
+<ol class="ch" data-a="2"><li>예외가 난 줄만 건너뛰고 바로 다음 줄부터 계속 실행된다</li><li>정상 제어 흐름이 중단되고, 그 예외를 처리할 수 있는 처리기로 제어가 넘어간다</li><li>처리기가 있어도 프로그램은 항상 즉시 종료된다</li><li>예외가 난 식의 값이 None이 되고 계속 실행된다</li></ol></summary>
+<div class="sol"><p class="ans">답: ② 정상 제어 흐름이 중단되고, 처리기로 제어가 넘어간다</p><p>해설: ①④처럼 이어서 실행되지 않는다(try 블록의 나머지는 건너뜀). 처리기(except)가 있으면 종료되지 않고 처리 후 계속되므로 ③도 틀림.</p></div></details>
+
+<h3 id="w7-raise" data-star>7-2) 예외 발생 raise와 예외 클래스 계층</h3>
+<div class="box def"><div class="lbl">정의</div>
+<b>Syntax 7.2</b> — 예외 발생시키기: <code>raise exceptionObject</code>. 예외적인 조건을 알리려면 raise문으로 예외 <b>객체</b>를 발생시킨다. raise 이후의 문장은 실행되지 않는다.</div>
+<pre><code>if amount &gt; balance :
+    raise ValueError("Amount exceeds balance")
+
+balance = balance - amount   # 예외가 발생하면 이 줄은 실행되지 않는다</code></pre>
+<p>주요 표준 예외 (계층 구조 일부, 슬라이드 그림 4):</p>
+<pre><code>Exception
+ ├─ StandardError ├─ ArithmeticError → OverflowError, ZeroDivisionError
+ ├─               ├─ RuntimeError
+ ├─               ├─ TypeError / ValueError
+ ├─               ├─ LookupError → IndexError, KeyError
+ └─ EnvironmentError → IOError</code></pre>
+<table>
+<tr><th>부모</th><th>자식 (더 특수한 예외)</th><th>언제</th></tr>
+<tr><td>ArithmeticError</td><td>ZeroDivisionError, OverflowError</td><td><code>1 / 0</code>, 수 범위 초과</td></tr>
+<tr><td>LookupError</td><td>IndexError, KeyError</td><td><code>lst[99]</code>, <code>d["없는키"]</code></td></tr>
+<tr><td>(Exception)</td><td>TypeError</td><td><code>3 + "4"</code> 처럼 자료형이 안 맞음</td></tr>
+<tr><td>(Exception)</td><td>ValueError</td><td><code>int("abc")</code> 처럼 자료형은 맞는데 값이 안 맞음</td></tr>
+<tr><td>(Exception)</td><td>RuntimeError</td><td>마땅한 표준 예외가 없을 때 직접 raise (analyzedata.py)</td></tr>
+<tr><td>EnvironmentError</td><td>IOError</td><td>파일 없음 등 입출력 오류</td></tr>
+</table>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+더 특수한 예외일수록 나무의 <b>아래쪽</b>. <code>except 부모</code>는 자식 예외도 잡는다(<code>except LookupError</code>가 KeyError를 잡음). 반대로 <code>except KeyError</code>는 IndexError를 못 잡는다.<br>
+<span class="fix">(슬라이드 보정: <code>StandardError</code>는 파이썬 2에만 있고 파이썬 3에는 없다. 파이썬 3에서는 <code>IOError</code>, <code>EnvironmentError</code> 모두 <code>OSError</code>의 다른 이름이며, 없는 파일을 열 때 실제로 나는 <code>FileNotFoundError</code>는 OSError의 자식이라 <code>except IOError</code>로도 잡힌다.)</span></div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 3</span> 파이썬에서 예외를 의도적으로 발생시키는 키워드는?
+<ol class="ch" data-a="4"><li>throw</li><li>catch</li><li>except</li><li>raise</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ raise</p><p>해설: throw/catch는 자바·C++ 용어다. except는 예외를 잡는 쪽.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 4</span> 다음 코드의 실행 결과는?
+<pre><code>balance = 100
+amount = 150
+try:
+    if amount &gt; balance:
+        raise ValueError("Amount exceeds balance")
+    balance = balance - amount
+except ValueError as e:
+    print(e)
+print(balance)</code></pre>
+<ol class="ch" data-a="2"><li>Amount exceeds balance 다음 줄에 -50</li><li>Amount exceeds balance 다음 줄에 100</li><li>-50</li><li>ValueError로 프로그램 중단</li></ol></summary>
+<div class="sol"><p class="ans">답: ② Amount exceeds balance / 100</p><p>해설: raise 이후의 <code>balance = balance - amount</code>는 실행되지 않으므로 잔액은 100 그대로. 예외는 except가 잡으므로 중단되지 않는다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">OX 2</span> 예외 클래스 계층에서 더 특수한(구체적인) 예외일수록 나무의 위쪽(뿌리 쪽)에 위치한다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: 더 특수한 예외일수록 <b>아래쪽</b>에 있다. 맨 위가 가장 일반적인 Exception.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 5</span> 슬라이드의 예외 계층에서 <code>LookupError</code>의 하위 예외로 묶인 것은?
+<ol class="ch" data-a="3"><li>OverflowError, ZeroDivisionError</li><li>TypeError, ValueError</li><li>IndexError, KeyError</li><li>IOError, RuntimeError</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ IndexError, KeyError</p><p>해설: 리스트 인덱스·딕셔너리 키로 "찾기(lookup)"에 실패한 예외. ①은 ArithmeticError의 자식이다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 2</span> 슬라이드의 예외 계층에서 <code>ZeroDivisionError</code>와 <code>OverflowError</code>의 부모 예외 클래스 이름은?</summary>
+<div class="sol"><p class="ans">답: <code>ArithmeticError</code></p><p>해설: 산술 연산 오류의 묶음. <code>except ArithmeticError:</code>로 둘 다 잡을 수 있다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 6</span> 다음 코드의 실행 결과는?
+<pre><code>try:
+    d = {"a": 1}
+    print(d["b"])
+except LookupError:
+    print("L")
+except KeyError:
+    print("K")</code></pre>
+<ol class="ch" data-a="1"><li>L</li><li>K</li><li>L 다음 줄에 K</li><li>KeyError로 중단</li></ol></summary>
+<div class="sol"><p class="ans">답: ① L</p><p>해설: KeyError는 LookupError의 자식이므로 첫 except에서 잡힌다. except는 위에서부터 처음 맞는 <b>하나만</b> 실행되므로 K는 출력되지 않는다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 7</span> 다음 코드의 실행 결과는?
+<pre><code>try:
+    x = [1, 2, 3]
+    print(x[3])
+except KeyError:
+    print("K")
+except ArithmeticError:
+    print("A")
+print("end")</code></pre>
+<ol class="ch" data-a="4"><li>K 다음 줄에 end</li><li>A 다음 줄에 end</li><li>end</li><li>IndexError로 중단(end도 출력되지 않음)</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ IndexError로 중단</p><p>해설: <code>x[3]</code>은 IndexError. KeyError와 IndexError는 형제(둘 다 LookupError의 자식)일 뿐이라 <code>except KeyError</code>로는 잡히지 않는다. 맞는 except가 없으니 예외가 전파되어 프로그램이 멈추고 end도 출력되지 않는다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">OX 3</span> 파이썬 3에서 <code>IOError</code>와 <code>EnvironmentError</code>는 둘 다 <code>OSError</code>와 같은 클래스이고, 없는 파일을 열 때 나는 <code>FileNotFoundError</code>도 <code>except IOError:</code>로 잡을 수 있다.
+<ol class="ch ox" data-a="1"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: O</p><p>해설: 실행 확인: <code>IOError is OSError</code> → True, <code>issubclass(FileNotFoundError, IOError)</code> → True. 그래서 슬라이드의 <code>except IOError</code>가 지금도 동작한다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 1</span> 잔액 <code>balance</code>에서 <code>amount</code>를 출금하는 함수 <code>withdraw(balance, amount)</code>를 작성하라. 출금액이 잔액보다 크면 <code>ValueError("Amount exceeds balance")</code>를 발생시키고, 아니면 새 잔액을 반환한다. 이어서 <code>withdraw(100, 150)</code>을 호출해 예외 메시지를 출력하는 코드도 작성하라.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><pre><code>def withdraw(balance, amount):
+    if amount &gt; balance:
+        raise ValueError("Amount exceeds balance")
+    return balance - amount
+
+try:
+    withdraw(100, 150)
+except ValueError as e:
+    print(e)          # Amount exceeds balance</code></pre><ul><li>조건 검사 후 <code>raise ValueError(...)</code> (예외 객체를 만들어 raise)</li><li>raise가 return보다 먼저 와야 함</li><li>호출 쪽에서 <code>try/except ValueError as e</code>로 잡아 메시지 출력</li></ul></div></details>
+
+<h3 id="w7-try" data-star>7-3) try / except — 예외 처리와 except ... as, 전파</h3>
+<div class="box def"><div class="lbl">정의</div>
+<b>Syntax 7.3</b>: try 블록에 예외를 일으킬 수 있는 문장을, except 절에 처리기를 둔다.
+<ul><li>try 블록에서 예외가 실제로 발생하면 <b>나머지 문장은 건너뛰고</b>, 해당 유형의 except 절로 제어가 넘어간다.</li>
+<li>어느 try 블록에서도 처리되지 않는 예외는 처리될 때까지 계속 상위(호출자)로 <b>전파(propagate)</b>된다.</li>
+<li><code>except Type as varName</code>: 예외 객체를 변수에 저장. <code>str(varName)</code>으로 메시지를 얻는다.</li>
+<li>except 절은 여러 개 둘 수 있다. <b>구체적인 예외를 먼저</b>, 일반적인 예외를 나중에 둔다.</li></ul></div>
+<pre><code>try :
+    filename = input("Enter filename: ")
+    infile = open(filename, "r")
+    line = infile.readline()
+    value = int(line)
+except IOError :
+    print("Error: file not found.")
+except ValueError as exception :
+    print("Error:", str(exception))</code></pre>
+<pre class="out">(파일 첫 줄이 35x2 일 때)
+Error: invalid literal for int() with base 10: '35x2'</pre>
+<table>
+<tr><th>형태</th><th>의미</th></tr>
+<tr><td><code>except ValueError:</code></td><td>ValueError(와 그 자식)만 잡음</td></tr>
+<tr><td><code>except ValueError as e:</code></td><td>잡은 예외 객체를 e에 저장 → <code>str(e)</code>, <code>print(e)</code>로 메시지</td></tr>
+<tr><td><code>except (IndexError, ZeroDivisionError):</code></td><td>튜플로 여러 예외를 한 절에서 잡음</td></tr>
+<tr><td><code>except Exception:</code></td><td>거의 모든 예외를 잡음 → 맨 뒤에 둔다</td></tr>
+</table>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+except는 <b>위에서부터 처음 맞는 하나만</b> 실행된다. 일반적인 <code>except Exception</code>을 앞에 두면 뒤의 구체적 except는 <b>절대 실행되지 않는다</b>(문법 오류는 아님). 맞는 except가 없으면 예외는 함수를 빠져나가 호출자로 전파된다.</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 8</span> <code>except ValueError ( &nbsp; ) e:</code> 처럼 잡은 예외 객체를 변수에 저장할 때 빈칸에 들어갈 키워드는?
+<ol class="ch" data-a="1"><li>as</li><li>in</li><li>to</li><li>with</li></ol></summary>
+<div class="sol"><p class="ans">답: ① as</p><p>해설: <code>except Type as varName:</code> (Syntax 7.3). with는 파일을 여는 with문에서 쓰는 키워드.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 9</span> 다음 코드의 실행 결과는?
+<pre><code>try:
+    print("1")
+    value = int("35x2")
+    print("2")
+except ValueError as exception:
+    print("Error:", str(exception))
+print("3")</code></pre>
+<ol class="ch" data-a="3"><li>1 / 2 / 3</li><li>1 / Error: invalid literal for int() with base 10: '35x2'</li><li>1 / Error: invalid literal for int() with base 10: '35x2' / 3</li><li>1 / 2 / Error: invalid literal for int() with base 10: '35x2' / 3</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ (줄 구분을 /로 표시)</p><p>해설: int에서 예외 → try의 나머지(<code>print("2")</code>)는 건너뜀 → except 실행 → 처리됐으므로 try문 다음 <code>print("3")</code>까지 실행된다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 10</span> 다음 코드의 실행 결과는?
+<pre><code>try:
+    n = int("7")
+    r = 10 / (n - 7)
+except ValueError:
+    print("V")
+except ZeroDivisionError:
+    print("Z")
+except Exception:
+    print("E")</code></pre>
+<ol class="ch" data-a="2"><li>V</li><li>Z</li><li>E</li><li>Z 다음 줄에 E</li></ol></summary>
+<div class="sol"><p class="ans">답: ② Z</p><p>해설: <code>int("7")</code>은 성공, <code>10 / 0</code>에서 ZeroDivisionError. 처음 맞는 except 하나만 실행되므로 E는 출력되지 않는다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 3</span> 다음 코드의 출력은?
+<pre><code>try:
+    print(int("3") + "4")
+except ValueError:
+    print("V")
+except TypeError as e:
+    print("T")</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>T</code></p><p>해설: <code>int("3")</code>은 정상(3). <code>3 + "4"</code>는 정수와 문자열을 더해 TypeError. ValueError는 "자료형은 맞지만 값이 이상할 때"다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 11</span> 다음 코드의 실행 결과는?
+<pre><code>def f():
+    return int("x")
+
+def g():
+    try:
+        return f()
+    except ZeroDivisionError:
+        return -1
+
+try:
+    print(g())
+except ValueError:
+    print("main")</code></pre>
+<ol class="ch" data-a="3"><li>-1</li><li>None</li><li>main</li><li>ValueError로 중단</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ main</p><p>해설: f에서 ValueError → f에는 except 없음 → g로 전파, g의 except는 ZeroDivisionError라 안 맞음 → 바깥으로 전파 → 맨 바깥 <code>except ValueError</code>가 처리. <code>print(g())</code>의 print는 실행되지 않는다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 12</span> 다음 코드에 대한 설명으로 옳은 것은?
+<pre><code>try:
+    x = 1 / 0
+except Exception:
+    print("E")
+except ZeroDivisionError:
+    print("Z")</code></pre>
+<ol class="ch" data-a="4"><li>Z가 출력된다(더 구체적인 except가 우선한다)</li><li>E와 Z가 차례로 출력된다</li><li>except 순서가 잘못되어 SyntaxError가 난다</li><li>E가 출력되며, 두 번째 except는 어떤 경우에도 실행되지 않는다</li></ol></summary>
+<div class="sol"><p class="ans">답: ④</p><p>해설: except는 "가장 구체적인 것"이 아니라 "위에서부터 처음 맞는 것"이 실행된다. ZeroDivisionError도 Exception의 자식이라 첫 절에서 잡힌다. 문법 오류는 아니지만 두 번째 절은 죽은 코드가 되므로 구체적인 예외를 먼저 써야 한다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">OX 4</span> try문에 except 절을 여러 개 둘 때는 일반적인 예외(예: Exception)를 먼저 두고 구체적인 예외를 나중에 둔다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: 반대. <b>구체적인 예외를 먼저</b> 둔다. 일반적인 것을 앞에 두면 뒤의 except는 실행될 기회가 없다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 4</span> 어떤 try 블록에서도 처리되지 않은 예외가 처리될 때까지 호출자 쪽으로 계속 넘어가는 것을 무엇이라 하는가?</summary>
+<div class="sol"><p class="ans">답: 전파 (propagate)</p><p>해설: 예: readData → readFile → main 순으로 넘어가 main의 except에서 처리된다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 5</span> 다음 코드의 출력은?
+<pre><code>try:
+    a = [10, 20]
+    print(a[1] // 0)
+except (IndexError, ZeroDivisionError) as e:
+    print(type(e).__name__)</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>ZeroDivisionError</code></p><p>해설: <code>a[1]</code>은 정상(20), <code>20 // 0</code>에서 ZeroDivisionError. 튜플로 여러 예외를 한 절에서 잡을 수 있고, e에는 실제로 발생한 예외 객체가 들어간다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 13</span> 슬라이드 p29 코드에서 사용자가 입력한 파일이 존재하고, 첫 줄이 <code>35x2</code>일 때 일어나는 일로 옳은 것은?
+<pre><code>try :
+    filename = input("Enter filename: ")
+    infile = open(filename, "r")
+    line = infile.readline()
+    value = int(line)
+except IOError :
+    print("Error: file not found.")
+except ValueError as exception :
+    print("Error:", str(exception))</code></pre>
+<ol class="ch" data-a="1"><li><code>int(line)</code>에서 ValueError가 나고 두 번째 except가 실행된다</li><li><code>open()</code>에서 IOError가 나고 첫 번째 except가 실행된다</li><li>두 except가 모두 실행된다</li><li><code>value</code>에 35가 저장되고 아무것도 출력되지 않는다</li></ol></summary>
+<div class="sol"><p class="ans">답: ①</p><p>해설: 파일은 있으므로 open은 성공. <code>int("35x2...")</code>가 ValueError → <code>except ValueError as exception</code>이 메시지(invalid literal for int() ...)를 출력. int는 숫자 부분만 골라 바꾸지 않는다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 2</span> 사용자가 올바른 정수를 입력할 때까지 <code>"정수를 입력하세요: "</code>라고 반복해서 묻고, 정수가 아니면 <code>"정수가 아닙니다"</code>를 출력하는 코드를 try/except로 작성하라. 마지막에 입력받은 정수를 출력한다.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><pre><code>done = False
+while not done:
+    try:
+        n = int(input("정수를 입력하세요: "))
+        done = True
+    except ValueError:
+        print("정수가 아닙니다")
+print(n)</code></pre><ul><li><code>int()</code> 변환을 try 안에 둠</li><li><code>except ValueError</code>로 잡음 (Exception도 허용하나 구체적인 쪽이 좋음)</li><li>성공했을 때만 반복 종료(done=True 또는 break) — analyzedata.py main()과 같은 패턴</li></ul></div></details>
+
+<h3 id="w7-finally">7-4) finally 절과 Programming Tip 7.1·7.2</h3>
+<div class="box def"><div class="lbl">정의</div>
+<b>Syntax 7.4 — try / finally</b>: try 블록에 들어가면 예외 발생 여부와 관계없이 <b>finally 절의 문장은 항상 실행</b>이 보장된다. 출력 파일을 닫는 것처럼 "어떻게 종료되든 확실히 해야 하는 정리 작업"에 쓴다(출입국관리소 비유).</div>
+<pre><code>outfile = open(filename, "w")
+try :
+    writeData(outfile)
+finally :
+    outfile.close()</code></pre>
+<table>
+<tr><th>Tip</th><th>내용</th></tr>
+<tr><td>7.1 문제 제기는 일찍, 처리는 늦게</td><td>함수가 해결할 수 없는 문제는 예외를 발생시켜 호출자에게 전파하라. <b>실제로 해결할 수 있는 경우에만</b> 처리(except)하라.</td></tr>
+<tr><td>7.2 같은 try문에 except와 finally 함께 쓰지 않기</td><td>합치면 코드가 이해하기 어려워진다. 권장 패턴: <b>바깥 try/except</b>(오류 처리) 안에 <b>안쪽 try/finally</b>(리소스 닫기)</td></tr>
+</table>
+<pre><code>try :
+    outfile = open(filename, "w")
+    try :
+        # outfile에 출력을 쓴다
+    finally :
+        outfile.close()
+except IOError :
+    # 예외를 처리한다</code></pre>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+finally는 예외가 <b>안 잡혀도</b> 실행되고(실행 후 예외는 계속 전파), try 안에서 <b>return</b>해도 return 직전에 실행된다. Tip 7.2에서 바깥이 except, 안쪽이 finally인 것 헷갈리지 말 것.
+<span class="fix">(참고: Tip 7.2는 권장 스타일이다. 문법상 try/except/finally를 한 문장에 쓰는 것은 허용되며, 실습 7-3과 보충 슬라이드는 실제로 함께 쓴다.)</span></div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 14</span> try 블록에 들어간 뒤 예외 발생 여부와 관계없이 항상 실행이 보장되는 절은?
+<ol class="ch" data-a="4"><li>try</li><li>except</li><li>else</li><li>finally</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ finally</p><p>해설: except는 예외가 날 때만, else는 예외가 없을 때만 실행된다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 15</span> 다음 코드의 실행 결과는? (줄 구분을 공백으로 표시)
+<pre><code>def f(x):
+    try:
+        print("A")
+        y = 10 / x
+        print("B")
+    finally:
+        print("C")
+    print("D")
+
+try:
+    f(0)
+except ZeroDivisionError:
+    print("E")</code></pre>
+<ol class="ch" data-a="3"><li>A B C D</li><li>A C D E</li><li>A C E</li><li>A E C</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ A C E</p><p>해설: <code>10 / 0</code>에서 예외 → B 건너뜀 → f 안에 except가 없지만 finally(C)는 실행 → 예외가 계속 전파되어 D도 건너뜀 → 바깥 except가 E 출력.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 16</span> 다음 코드의 실행 결과는?
+<pre><code>def f():
+    try:
+        return "try"
+    finally:
+        print("finally")
+
+print(f())</code></pre>
+<ol class="ch" data-a="2"><li>try</li><li>finally 다음 줄에 try</li><li>try 다음 줄에 finally</li><li>finally</li></ol></summary>
+<div class="sol"><p class="ans">답: ② finally / try</p><p>해설: return으로 함수를 빠져나가기 직전에 finally가 실행되어 "finally"가 먼저 찍히고, 그 뒤 반환값 "try"를 바깥 print가 출력한다. (readFile의 <code>return readData(infile)</code> + finally close가 바로 이 동작.)</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">OX 5</span> Programming Tip 7.1("문제 제기는 일찍, 처리는 늦게")에 따르면, 함수가 스스로 해결할 수 없는 문제는 예외를 발생시켜 호출자에게 전파하고, 실제로 해결할 수 있는 곳에서만 except로 처리한다.
+<ol class="ch ox" data-a="1"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: O</p><p>해설: 슬라이드 Tip 7.1 그대로. 해결 못 하는 곳에서 except로 삼키면 문제가 숨어 버린다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 6</span> Programming Tip 7.2의 권장 패턴은 바깥에 try/finally(파일 닫기)를 두고, 그 안쪽에 try/except(오류 처리)를 두는 것이다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: 반대. <b>바깥이 try/except IOError</b>, 안쪽이 <b>try/finally outfile.close()</b>. open 실패(IOError)도 바깥 except가 잡을 수 있게 하기 위함.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 6</span> 다음 Syntax 7.4 코드의 빈칸에 들어갈 키워드는?
+<pre><code>outfile = open(filename, "w")
+try :
+    writeData(outfile)
+______ :
+    outfile.close()</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>finally</code></p><p>해설: writeData에서 예외가 나도 파일을 반드시 닫기 위한 정리 코드.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 17</span> 다음 코드의 실행 결과는?
+<pre><code>try:
+    try:
+        raise KeyError("k")
+    finally:
+        print("in")
+except KeyError:
+    print("out")</code></pre>
+<ol class="ch" data-a="2"><li>out 다음 줄에 in</li><li>in 다음 줄에 out</li><li>in</li><li>out</li></ol></summary>
+<div class="sol"><p class="ans">답: ② in / out</p><p>해설: 안쪽 try에는 except가 없으므로 finally(in)만 실행된 뒤 예외가 바깥으로 전파되어 바깥 except가 out을 출력한다. Tip 7.2 권장 패턴의 실행 순서와 같다.</p></div></details>
+
+<h3 id="w7-with">7-5) with문 — try/finally를 한 줄로 (Special Topic 7.4)</h3>
+<div class="box def"><div class="lbl">정의</div>
+파일 열기/닫기에 대한 try/finally 패턴이 매우 흔하기 때문에 파이썬이 제공하는 전용 구문. 지정된 이름으로 파일을 열고, <code>outfile</code>을 파일 객체로 설정하며, <b>블록이 끝나거나 예외가 발생하면 자동으로 <code>outfile.close()</code></b>를 호출한다.</div>
+<pre><code>with open(filename, "w") as outfile :
+    # outfile에 출력을 쓴다
+    # 블록 종료 또는 예외 발생 시 자동으로 outfile.close() 가 호출된다</code></pre>
+<table>
+<tr><th>try/finally로 쓰면</th><th>with로 쓰면</th></tr>
+<tr><td><pre><code>outfile = open(filename, "w")
+try:
+    outfile.write("hi")
+finally:
+    outfile.close()</code></pre></td><td><pre><code>with open(filename, "w") as outfile:
+    outfile.write("hi")</code></pre></td></tr>
+</table>
+<div class="box tip"><div class="lbl">시험 포인트</div>with는 <b>닫기(finally)</b>만 대신해 준다. 예외를 <b>잡아 주지는 않는다</b> — 파일이 없을 때의 FileNotFoundError는 여전히 바깥 try/except가 필요하다(실습 7-3 <code>read_or_default</code>, 7-4 <code>load_scores</code>). 블록을 벗어난 뒤 <code>f.closed</code>는 True.</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 18</span> <code>with open(name) as f:</code> 블록이 끝나거나 블록 안에서 예외가 발생했을 때 자동으로 호출되는 것은?
+<ol class="ch" data-a="3"><li><code>f.read()</code></li><li><code>f.seek(0)</code></li><li><code>f.close()</code></li><li><code>f.readline()</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ③ <code>f.close()</code></p><p>해설: with문은 파일 닫기를 자동화한다(try/finally + close).</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 19</span> with문은 어떤 구문 패턴을 간단하게 줄인 것인가?
+<ol class="ch" data-a="2"><li>try / except</li><li>try / finally</li><li>if / else</li><li>for / else</li></ol></summary>
+<div class="sol"><p class="ans">답: ② try / finally</p><p>해설: "파일 열기/닫기에 대한 try/finally 패턴이 매우 흔하기 때문에" 만든 전용 구문(Special Topic 7.4). 예외를 잡는 except 역할은 하지 않는다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 7</span> with 블록 안에서 예외가 발생하면 파일이 닫히지 않은 채로 예외가 전파된다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: 예외가 나도 블록을 벗어날 때 자동으로 close()가 호출된다. (실행 확인: 블록 안에서 <code>1/0</code> 후 바깥 except에서 <code>g.closed</code> → True)</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 7</span> <code>ok.txt</code>가 존재할 때 다음 코드의 출력은?
+<pre><code>with open("ok.txt") as f:
+    pass
+print(f.closed)</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>True</code></p><p>해설: with 블록이 끝나면서 파일이 닫혔다. 변수 f 자체는 블록 밖에서도 남아 있어 closed 속성을 볼 수 있다.</p></div></details>
+
+<h3 id="w7-else" data-star>7-6) try / except / else / finally — 전체 구조와 실행 순서</h3>
+<div class="box def"><div class="lbl">정의</div>
+<b>else 절</b>: try 블록에서 예외가 <b>발생하지 않았을 때만</b> 실행. <b>finally 절</b>: 항상 실행.<br>
+순서 정리: <b>try</b>(시도) → 예외 발생 시 <b>except</b>(처리) → 예외가 없었다면 <b>else</b>(성공 후 처리) → 무조건 <b>finally</b>(마무리).</div>
+<pre><code>try:
+    num = int(input("숫자를 입력하세요: "))
+    result = 10 / num
+except Exception as e:
+    print(f"오류 발생: {e}")
+else:
+    print(f"계산 성공! 결과: {result}")   # 예외가 없을 때만 실행
+finally:
+    print("프로그램을 종료합니다.")        # 항상 실행</code></pre>
+<table>
+<tr><th>입력</th><th>출력</th></tr>
+<tr><td>5</td><td>계산 성공! 결과: 2.0 → 프로그램을 종료합니다.</td></tr>
+<tr><td>0</td><td>오류 발생: division by zero → 프로그램을 종료합니다.</td></tr>
+<tr><td>abc</td><td>오류 발생: invalid literal for int() with base 10: 'abc' → 프로그램을 종료합니다.</td></tr>
+</table>
+<table>
+<tr><th>상황</th><th>실행되는 절 (순서대로)</th></tr>
+<tr><td>예외 없음</td><td>try 전부 → else → finally</td></tr>
+<tr><td>예외 발생, 맞는 except 있음</td><td>try 일부 → except → finally (else 없음)</td></tr>
+<tr><td>예외 발생, 맞는 except 없음</td><td>try 일부 → finally → 예외 전파(프로그램 중단 가능)</td></tr>
+</table>
+<div class="box tip"><div class="lbl">시험 포인트</div>else와 except는 <b>둘 중 하나만</b> 실행된다. finally는 셋 다 해당. 순서는 반드시 try → except → else → finally (else가 except 앞에 올 수 없음). 결과 출력 같은 "성공했을 때만" 할 일은 else에.</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 20</span> try문의 else 절이 실행되는 경우는?
+<ol class="ch" data-a="3"><li>항상</li><li>try 블록에서 예외가 발생했을 때</li><li>try 블록에서 예외가 발생하지 않았을 때</li><li>except 절이 실행된 직후</li></ol></summary>
+<div class="sol"><p class="ans">답: ③</p><p>해설: else는 "성공 후 처리". 항상 실행은 finally, 예외가 났을 때는 except.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 8</span> try문 각 절의 실행 순서를 정리한 다음 문장의 빈칸을 채우시오.<br>try(시도) → 예외 발생 시 except(처리) → 예외가 없었다면 ( ㉠ ) → 무조건 ( ㉡ )</summary>
+<div class="sol"><p class="ans">답: ㉠ <code>else</code> ㉡ <code>finally</code></p><p>해설: 쓰는 순서도 try → except → else → finally.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 9</span> 다음 코드의 출력은?
+<pre><code>log = []
+try:
+    log.append("try")
+    v = int("abc")
+except ValueError:
+    log.append("except")
+else:
+    log.append("else")
+finally:
+    log.append("finally")
+print(log)</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>['try', 'except', 'finally']</code></p><p>해설: 예외가 났으므로 else는 실행되지 않는다. (실습 7-3 run_with_log에서 <code>int("12")</code>일 때는 <code>['try', 'else', 'finally']</code>.)</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 21</span> 다음 코드의 출력은?
+<pre><code>for s in ["5", "0", "x"]:
+    try:
+        result = 10 / int(s)
+    except Exception as e:
+        print("err", end=" ")
+    else:
+        print(result, end=" ")
+    finally:
+        print("/", end=" ")</code></pre>
+<ol class="ch" data-a="1"><li><code>2.0 / err / err /</code></li><li><code>2.0 / err / </code> 후 ValueError로 중단</li><li><code>2 / err / err /</code></li><li><code>2.0 err err /</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ① <code>2.0 / err / err /</code></p><p>해설: "5" → 10/5 = 2.0(나눗셈 /는 항상 float) → else, finally. "0" → ZeroDivisionError, "x" → ValueError 모두 Exception의 자식이라 except. finally는 매 반복 실행된다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 22</span> 다음 코드의 실행 결과는?
+<pre><code>try:
+    x = 1 / 0
+except ValueError:
+    print("V")
+else:
+    print("else")
+finally:
+    print("finally")</code></pre>
+<ol class="ch" data-a="3"><li>V 다음 줄에 finally</li><li>else 다음 줄에 finally</li><li>finally 출력 후 ZeroDivisionError로 중단</li><li>아무것도 출력하지 않고 ZeroDivisionError로 중단</li></ol></summary>
+<div class="sol"><p class="ans">답: ③</p><p>해설: ZeroDivisionError는 ValueError로 잡히지 않는다. 예외가 났으니 else도 아니다. 그래도 finally는 실행되고, 그 뒤 예외가 전파되어 중단된다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 23</span> 실습 7-3의 <code>run_with_log</code>에서 <code>int("12")</code>를 <code>int("x")</code>로 바꾸면 어떻게 되는가?
+<pre><code>def run_with_log(log):
+    try:
+        log.append("try")
+        value = int("x")
+    except ValueError:
+        log.append("except")
+    else:
+        log.append("else")
+    finally:
+        log.append("finally")
+    return value
+
+log = []
+run_with_log(log)</code></pre>
+<ol class="ch" data-a="2"><li>None을 반환하고 log는 ['try', 'except', 'finally']</li><li>log는 ['try', 'except', 'finally']가 되지만 <code>return value</code>에서 오류(UnboundLocalError)가 난다</li><li>log는 ['try', 'except']가 되고 finally는 실행되지 않는다</li><li>0을 반환하고 log는 ['try', 'except', 'else', 'finally']</li></ol></summary>
+<div class="sol"><p class="ans">답: ②</p><p>해설: int("x")가 실패해 value에 값이 대입되지 않았다. except·finally까지는 정상 실행되지만 마지막 <code>return value</code>에서 값이 없는 지역 변수를 읽어 UnboundLocalError(NameError의 일종)가 난다. 실행 확인함.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 8</span> 보충 슬라이드의 <code>try: num = int(input(...)); result = 10 / num / except Exception as e: ...</code> 코드에서 사용자가 0을 입력하면 except 절이 실행되고, else 절은 실행되지 않는다.
+<ol class="ch ox" data-a="1"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: O</p><p>해설: <code>10 / 0</code>은 ZeroDivisionError이고 Exception의 자식이라 <code>except Exception</code>이 잡는다("오류 발생: division by zero"). 예외가 났으므로 else는 건너뛰고 finally는 실행된다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 3</span> 문자열 <code>s</code>를 정수로 바꿔 100을 그 수로 나누는 코드를 try/except/else/finally로 작성하라. 변환·나눗셈에 실패하면 <code>"오류"</code>, 성공하면 <code>"결과: 값"</code>, 성공·실패와 관계없이 마지막에 <code>"끝"</code>을 출력한다.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><pre><code>try:
+    r = 100 / int(s)
+except (ValueError, ZeroDivisionError):
+    print("오류")
+else:
+    print("결과:", r)
+finally:
+    print("끝")</code></pre><ul><li>실패할 수 있는 문장만 try 안에 (출력은 else로)</li><li>ValueError와 ZeroDivisionError 둘 다 처리(튜플 또는 except 두 개, Exception도 인정)</li><li>절 순서 try → except → else → finally</li></ul></div></details>
+
+<h3 id="w7-custom">7-7) 나만의 예외 클래스 — class MyError(Exception)</h3>
+<div class="box def"><div class="lbl">정의</div>
+<code>Exception</code>을 <b>상속</b>받아 사용자 정의 예외를 만들고 <code>raise</code>로 발생시킨다. 내용이 없으면 <code>pass</code>만 써도 된다.</div>
+<pre><code>class MyError(Exception):
+    """나만의 특별한 에러 클래스"""
+    pass
+
+def check_value(n):
+    if n &lt; 0:
+        raise MyError("음수는 허용되지 않습니다!")
+
+try:
+    check_value(-10)
+except MyError as e:
+    print(f"사용자정의 오류: {e}")
+finally:
+    print("검사를 마쳤습니다.")</code></pre>
+<pre class="out">사용자정의 오류: 음수는 허용되지 않습니다!
+검사를 마쳤습니다.</pre>
+<div class="box tip"><div class="lbl">시험 포인트</div>상속받을 클래스는 <b>Exception</b>. MyError는 Exception의 자식이므로 <code>except Exception</code>으로도 잡히지만, <code>except ValueError</code>로는 잡히지 않는다(형제 관계).</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 24</span> 사용자 정의 예외 클래스를 만들 때 상속받아야 하는 클래스는? (슬라이드 기준)
+<ol class="ch" data-a="4"><li>Error</li><li>object</li><li>ValueError만 가능</li><li>Exception</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ Exception</p><p>해설: <code>class MyError(Exception):</code>. 파이썬에 <code>Error</code>라는 내장 클래스는 없고, object만 상속하면 raise할 수 없다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 25</span> 다음 코드의 출력은?
+<pre><code>class MyError(Exception):
+    pass
+
+def check_value(n):
+    if n &lt; 0:
+        raise MyError("음수!")
+    return n
+
+for n in [3, -10]:
+    try:
+        print(check_value(n))
+    except MyError as e:
+        print(f"오류: {e}")
+    finally:
+        print("끝")</code></pre>
+<ol class="ch" data-a="2"><li>3 / 오류: 음수!</li><li>3 / 끝 / 오류: 음수! / 끝</li><li>3 / 끝 / 오류: 음수!</li><li>3 / 오류: 음수! / 끝</li></ol></summary>
+<div class="sol"><p class="ans">답: ② 3 / 끝 / 오류: 음수! / 끝</p><p>해설: finally는 예외가 없던 첫 반복(3)에도, 예외가 난 두 번째 반복에도 매번 실행된다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 10</span> 다음 코드의 출력은?
+<pre><code>class MyError(Exception):
+    pass
+
+try:
+    raise MyError("m")
+except Exception as e:
+    print("E", e, isinstance(e, Exception))</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>E m True</code></p><p>해설: MyError는 Exception을 상속했으므로 <code>except Exception</code>에 잡히고, isinstance도 True. e를 print하면 메시지 m이 나온다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">OX 9</span> <code>class MyError(Exception): pass</code>로 만든 예외를 <code>raise MyError</code>로 발생시키면, <code>except ValueError:</code> 절에서 잡힌다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: MyError는 ValueError의 자식이 아니다(둘 다 Exception의 자식인 형제). 잡히지 않고 전파되어 중단된다. 잡으려면 <code>except MyError</code> 또는 <code>except Exception</code>.</p></div></details>
+
+<h3 id="w7-logging">7-8) 오류를 파일로 기록하기 — logging 모듈</h3>
+<div class="box def"><div class="lbl">정의</div>
+예외를 화면 대신(또는 함께) <b>로그 파일</b>에 남긴다. 사용자에게는 간단한 안내만 보여 주고, 자세한 오류 정보는 로그 파일에 남겨 나중에 디버깅할 때 활용한다.</div>
+<pre><code>import logging
+logging.basicConfig(
+    filename='error_log.txt',
+    level=logging.ERROR,
+    format='%(asctime)s - %(levelname)s - %(message)s')
+
+try:
+    num = int("abc")
+except Exception as e:
+    logging.error(f"예상치 못한 에러: {e}")</code></pre>
+<pre class="out">(error_log.txt 내용, 시각은 실행 때마다 다름)
+2026-12-17 10:00:00,123 - ERROR - 예상치 못한 에러: invalid literal for int() with base 10: 'abc'</pre>
+<table>
+<tr><th>basicConfig 인자</th><th>의미</th></tr>
+<tr><td><code>filename</code></td><td>로그를 쓸 파일 이름</td></tr>
+<tr><td><code>level</code></td><td>이 수준 <b>이상</b>만 기록. 수준: DEBUG &lt; INFO &lt; WARNING &lt; ERROR &lt; CRITICAL</td></tr>
+<tr><td><code>format</code></td><td><code>%(asctime)s</code> 시각, <code>%(levelname)s</code> 수준 이름, <code>%(message)s</code> 메시지</td></tr>
+</table>
+<div class="box tip"><div class="lbl">시험 포인트</div><code>level=logging.ERROR</code>이면 <code>logging.error()</code>와 <code>logging.critical()</code>만 기록되고 <code>warning</code>·<code>info</code>는 버려진다. 기록 함수 이름은 수준 이름의 소문자.</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 26</span> 예외 정보를 화면 대신 파일에 남겨 나중에 디버깅에 활용할 때 슬라이드에서 사용한 표준 모듈은?
+<ol class="ch" data-a="1"><li>logging</li><li>sys</li><li>os</li><li>tempfile</li></ol></summary>
+<div class="sol"><p class="ans">답: ① logging</p><p>해설: <code>logging.basicConfig(filename=...)</code>로 설정하고 <code>logging.error(...)</code>로 기록한다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 27</span> 다음 코드 실행 후 <code>log.txt</code>에 기록되는 메시지를 모두 고른 것은?
+<pre><code>import logging
+logging.basicConfig(filename='log.txt', level=logging.ERROR,
+                    format='%(levelname)s - %(message)s')
+logging.warning("w")
+logging.error("e")
+logging.critical("c")
+logging.info("i")</code></pre>
+<ol class="ch" data-a="3"><li>w, e, c, i 모두</li><li>e만</li><li>e, c</li><li>w, e, c</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ e, c</p><p>해설: level은 "이 수준 이상"을 기록. ERROR 이상은 ERROR와 CRITICAL. WARNING·INFO는 더 낮아 버려진다. 실행 확인: 파일에 <code>ERROR - e</code>, <code>CRITICAL - c</code> 두 줄.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 11</span> <code>logging.basicConfig( ____ ='error_log.txt', level=logging.ERROR)</code> 에서 로그 파일 이름을 지정하는 인자 이름은?</summary>
+<div class="sol"><p class="ans">답: <code>filename</code></p><p>해설: level은 기록 수준, format은 한 줄의 형식.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 12</span> logging의 format 문자열에서 로그가 기록된 <b>시각</b>을 넣는 자리표시자는? (예: <code>'%(levelname)s - %(message)s'</code> 처럼 쓴다)</summary>
+<div class="sol"><p class="ans">답: <code>%(asctime)s</code></p><p>해설: 슬라이드 format: <code>'%(asctime)s - %(levelname)s - %(message)s'</code>. levelname은 ERROR 같은 수준 이름, message는 logging.error()에 넘긴 문자열.</p></div></details>
+
+<h3 id="w7-analyze" data-star>7-9) 응용: analyzedata.py — 입력 오류 처리와 예외 전파 시나리오</h3>
+<div class="box def"><div class="lbl">설계</div>
+첫 줄에 데이터 개수, 나머지 줄에 숫자 데이터가 있는 파일을 읽어 합계를 낸다. "무엇이 잘못될 수 있는가? → 어떤 예외로 나타나는가?"
+<table>
+<tr><th>잘못될 수 있는 것</th><th>나타나는 예외</th></tr>
+<tr><td>① 파일이 존재하지 않는다</td><td><code>open()</code>이 <b>IOError</b></td></tr>
+<tr><td>② 파일이 정수로 시작하지 않는다 / 데이터가 숫자가 아니다</td><td><code>int()</code>/<code>float()</code>가 <b>ValueError</b></td></tr>
+<tr><td>③ 예상보다 데이터가 적다</td><td><code>readline()</code>이 빈 문자열 <code>''</code> 반환 → 변환 시 <b>ValueError</b></td></tr>
+<tr><td>④ 예상보다 데이터가 많다</td><td>표준 예외가 없으므로 직접 <b>RuntimeError</b>를 raise</td></tr>
+</table></div>
+<pre><code>def main() :
+    done = False
+    while not done :
+        try :
+            filename = input("Please enter the file name: ")
+            data = readFile(filename)
+            total = sum(data)
+            print("The sum is", total)
+            done = True
+        except IOError :
+            print("Error: file not found.")
+        except ValueError :
+            print("Error: file contents invalid.")
+        except RuntimeError as error :
+            print("Error:", str(error))
+
+def readFile(filename) :          # finally로 항상 닫기
+    infile = open(filename, "r")
+    try :
+        return readData(infile)
+    finally :
+        infile.close()
+
+def readData(infile) :            # 예외를 처리하지 않고 전달
+    n = int(infile.readline())
+    data = []
+    for i in range(n) :
+        data.append(float(infile.readline()))
+    if infile.readline() != '' :
+        raise RuntimeError("End of file expected.")
+    return data</code></pre>
+<table>
+<tr><th>함수</th><th>역할</th></tr>
+<tr><td>readData</td><td>오류 <b>감지</b> (int/float 변환, 남은 데이터 검사 후 raise). except 없음</td></tr>
+<tr><td>readFile</td><td>단순 <b>전달</b>, finally로 파일 닫기만 담당</td></tr>
+<tr><td>main</td><td>사용자와 상호작용하며 실제로 <b>처리</b>(메시지 출력 후 파일명 재입력)</td></tr>
+</table>
+<p><b>예외 전파 시나리오 — 데이터에 정수가 없을 때</b>: ① main이 readFile 호출 → ② readFile이 readData 호출 → ③ readData가 <code>int(line)</code> 호출 → ④ 정수가 없으면 int()가 ValueError 발생 → ⑤ readData에는 except 절이 없음 → 즉시 함수를 빠져나감 → ⑥ readFile에도 except 절이 없음 → <b>finally(파일 닫기)만 실행</b>하고 즉시 빠져나감 → ⑦ main의 첫 except(IOError)는 맞지 않음 → ⑧ 두 번째 except(ValueError)가 실행되어 메시지 출력, 파일명을 다시 입력할 기회를 준다.</p>
+<table>
+<tr><th>파일 내용 (줄은 / 로 구분)</th><th>출력 (실행 확인)</th></tr>
+<tr><td>3 / 1 / 2 / 3.5</td><td>The sum is 6.5</td></tr>
+<tr><td>3 / 1 / 2 (데이터 부족)</td><td>Error: file contents invalid.</td></tr>
+<tr><td>2 / 1 / 2 / 3 (데이터 초과)</td><td>Error: End of file expected.</td></tr>
+<tr><td>x / 1 (첫 줄이 정수 아님)</td><td>Error: file contents invalid.</td></tr>
+<tr><td>(없는 파일)</td><td>Error: file not found.</td></tr>
+</table>
+<div class="box tip"><div class="lbl">시험 포인트</div>readline()은 파일 끝(EOF)에서 <b>빈 문자열 <code>''</code></b>을 반환(예외 아님). <code>float('')</code>에서 ValueError가 나는 것. 데이터가 많을 때는 표준 예외가 없어 <b>직접 RuntimeError를 raise</b>. <code>done = True</code>는 성공했을 때만 실행되어 반복을 끝낸다.</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 28</span> analyzedata.py 설계에서 "예상보다 데이터가 많다"는 상황은 어떻게 알리는가?
+<ol class="ch" data-a="4"><li><code>open()</code>이 IOError를 발생시킨다</li><li><code>int()</code>가 ValueError를 발생시킨다</li><li><code>readline()</code>이 None을 반환한다</li><li>표준 예외가 없으므로 직접 RuntimeError를 raise한다</li></ol></summary>
+<div class="sol"><p class="ans">답: ④</p><p>해설: 데이터가 남는 것은 파이썬 입장에서 오류가 아니므로, readData가 <code>infile.readline() != ''</code>를 검사해 <code>raise RuntimeError("End of file expected.")</code>.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 13</span> <code>readline()</code> 메서드가 파일의 끝(EOF)에 도달했을 때 반환하는 값은?</summary>
+<div class="sol"><p class="ans">답: 빈 문자열 <code>''</code></p><p>해설: 예외를 내지 않는다. 그래서 데이터가 적을 때는 <code>float('')</code>에서 ValueError가 나고, 데이터가 많은지는 <code>!= ''</code>로 검사한다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 29</span> analyzedata.py 설계에서 각 상황과 예외의 연결이 <b>옳지 않은</b> 것은?
+<ol class="ch" data-a="2"><li>파일이 존재하지 않는다 — IOError</li><li>예상보다 데이터가 적다 — readline()이 IndexError 발생</li><li>데이터가 숫자가 아니다 — ValueError</li><li>파일이 정수로 시작하지 않는다 — ValueError</li></ol></summary>
+<div class="sol"><p class="ans">답: ② (옳지 않음)</p><p>해설: 데이터가 적으면 readline()은 빈 문자열을 반환하고, 그것을 int()/float()로 바꿀 때 <b>ValueError</b>가 난다. IndexError는 쓰이지 않는다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 30</span> 예외 전파 시나리오(데이터에 정수가 없을 때)에서 <code>readFile</code> 함수 안에서 일어나는 일로 옳은 것은?
+<ol class="ch" data-a="1"><li>except 절이 없으므로 finally(파일 닫기)만 실행하고 즉시 빠져나간다</li><li>except 절에서 ValueError를 처리하고 빈 리스트를 반환한다</li><li>파일을 닫지 않고 즉시 빠져나간다</li><li>None을 반환하고 main은 "The sum is 0"을 출력한다</li></ol></summary>
+<div class="sol"><p class="ans">답: ①</p><p>해설: readFile은 try/finally만 가진다. 예외는 잡지 않지만 finally에서 infile.close()가 실행된 뒤 예외가 main으로 전파된다(시나리오 6단계).</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 31</span> 파일 내용이 다음 4줄일 때 main()의 출력은? (위 analyzedata.py 코드 기준)
+<pre><code>2
+1
+2
+3</code></pre>
+<ol class="ch" data-a="3"><li>The sum is 3.0</li><li>The sum is 6.0</li><li>Error: End of file expected.</li><li>Error: file contents invalid.</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ Error: End of file expected.</p><p>해설: n=2라 1, 2만 읽은 뒤 다음 readline()이 <code>'3\n'</code>(빈 문자열 아님) → RuntimeError raise → main의 <code>except RuntimeError as error</code>가 <code>"Error:", str(error)</code> 출력. 합계는 출력되지 않는다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 32</span> 파일 내용이 다음 3줄일 때 main()의 출력은?
+<pre><code>3
+1
+2</code></pre>
+<ol class="ch" data-a="4"><li>The sum is 3.0</li><li>Error: End of file expected.</li><li>Error: file not found.</li><li>Error: file contents invalid.</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ Error: file contents invalid.</p><p>해설: 세 번째 데이터 자리에서 readline()이 <code>''</code> 반환 → <code>float('')</code>이 ValueError → readFile의 finally 후 main의 except ValueError. 데이터가 적으면 RuntimeError가 아니라 ValueError다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 14</span> 파일 내용이 <code>3</code> / <code>1</code> / <code>2</code> / <code>3.5</code> (4줄)일 때 main()의 출력은?</summary>
+<div class="sol"><p class="ans">답: <code>The sum is 6.5</code></p><p>해설: n=3, data=[1.0, 2.0, 3.5], 다음 readline()은 '' 이라 RuntimeError 없음. 합 6.5 출력 후 done=True로 반복 종료.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 10</span> analyzedata.py에서 readData 함수는 except 절이 없어 오류를 감지(발생)만 하고, 실제 처리는 사용자와 상호작용하는 main 함수가 한다.
+<ol class="ch ox" data-a="1"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: O</p><p>해설: 감지(readData) → 전달(readFile, finally만) → 처리(main). Tip 7.1 "문제 제기는 일찍, 처리는 늦게"의 예.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 4</span> analyzedata.py에서 readData, readFile, main 세 함수가 예외와 관련해 각각 어떤 역할을 맡는지 쓰고, 이렇게 감지와 처리를 분리하는 이유를 설명하라.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><ul><li>readData: 오류 <b>감지</b>. int()/float() 변환에서 ValueError가 저절로 나고, 데이터가 남으면 RuntimeError를 직접 raise. except가 없어 그대로 전달</li><li>readFile: 처리하지 않고 <b>전달</b>. try/finally로 예외가 나도 파일을 반드시 닫음</li><li>main: 실제 <b>처리</b>. IOError/ValueError/RuntimeError별로 메시지를 보여 주고 파일명을 다시 입력받음(while not done)</li><li>이유: 어떻게 대응할지(재입력 요청 등)는 사용자와 상호작용하는 쪽만 알 수 있다. 문제는 일찍 알리고 처리는 해결할 수 있는 곳에서(Tip 7.1)</li></ul></div></details>
+
+<h3 id="w7-lab3">7-10) 실습 7-3 Exceptions.py — safe_int · safe_divide · read_or_default · check_age</h3>
+<pre><code>def safe_int(text, default=0):
+    # text 를 정수로 바꿔 돌려주고, 바꿀 수 없으면 default
+    try:
+        return int(text)
+    except ValueError:
+        return default
+
+def safe_divide(a, b):
+    # a / b, b 가 0 이면 None
+    try:
+        return a / b
+    except ZeroDivisionError:
+        return None
+
+def read_or_default(path, default):
+    # 파일 전체 내용, 파일이 없으면 default
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read()
+    except FileNotFoundError:
+        return default
+
+def check_age(age):
+    # 0~150 범위가 아니면 ValueError("나이 범위 오류: 값")
+    if age &lt; 0 or age &gt; 150:
+        raise ValueError(f"나이 범위 오류: {age}")
+    return age
+
+def parse_ages(texts):
+    ok, errors = [], []
+    for t in texts:
+        try:
+            ok.append(check_age(int(t)))
+        except ValueError as e:
+            errors.append(str(e))
+    return ok, errors</code></pre>
+<pre class="out">safe_int : 42 0 -1                       # safe_int("42"), safe_int("abc"), safe_int("3.5", -1)
+safe_divide : 2.5 None                   # safe_divide(10, 4), safe_divide(1, 0)
+없는 파일 : (없음)
+check_age : 20
+잡은 예외 : 나이 범위 오류: 200
+parse_ages : ([20, 30], ["invalid literal for int() with base 10: 'abc'", '나이 범위 오류: -5'])
+run_with_log : 12 ['try', 'else', 'finally']</pre>
+<div class="box tip"><div class="lbl">시험 포인트</div>실습용 빈칸(here todo)은 이 네 함수의 몸통: 각 함수가 잡는 예외 이름(ValueError / ZeroDivisionError / FileNotFoundError)과 check_age의 raise 줄. parse_ages에서는 int() 실패(ValueError)와 check_age의 raise(ValueError)를 <b>한 except로</b> 같이 잡는다. <code>int("3.5")</code>도 ValueError.</div>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 15</span> (실습 7-3 빈칸) <code>safe_int</code>의 빈칸에 들어갈 예외 이름은?
+<pre><code>def safe_int(text, default=0):
+    try:
+        return int(text)
+    except __________:
+        return default</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>ValueError</code></p><p>해설: <code>int("abc")</code>처럼 정수로 바꿀 수 없는 문자열은 ValueError.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 16</span> (실습 7-3 빈칸) <code>safe_divide</code>의 빈칸 ㉠, ㉡에 들어갈 것은?
+<pre><code>def safe_divide(a, b):
+    try:
+        return a / b
+    except ____㉠____:
+        return ___㉡___</code></pre></summary>
+<div class="sol"><p class="ans">답: ㉠ <code>ZeroDivisionError</code> ㉡ <code>None</code></p><p>해설: 주석 "b 가 0 이면 None 을 돌려줍니다". 그래서 <code>safe_divide(1, 0)</code> → None.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 17</span> (실습 7-3 빈칸) 파일이 없으면 default를 돌려주는 <code>read_or_default</code>의 빈칸에 들어갈 예외 이름은?
+<pre><code>def read_or_default(path, default):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read()
+    except __________:
+        return default</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>FileNotFoundError</code></p><p>해설: 없는 파일을 "r"로 열면 FileNotFoundError(OSError의 자식). with는 파일을 닫아 줄 뿐 예외를 잡지 않으므로 바깥 try/except가 필요하다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 18</span> (실습 7-3 빈칸) 나이가 0~150 범위가 아니면 <code>ValueError("나이 범위 오류: 값")</code>을 일으키는 <code>check_age</code>의 빈칸 한 줄을 쓰시오.
+<pre><code>def check_age(age):
+    if age &lt; 0 or age &gt; 150:
+        ______________________________
+    return age</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>raise ValueError(f"나이 범위 오류: {age}")</code></p><p>해설: raise + 예외 객체. f-string으로 값을 넣는다. return 대신 raise여야 호출자의 except가 잡을 수 있다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 33</span> 실습 7-3에서 <code>print(safe_int("42"), safe_int("abc"), safe_int("3.5", -1))</code>의 출력은?
+<ol class="ch" data-a="2"><li>42 0 3</li><li>42 0 -1</li><li>42 abc -1</li><li>42 0 3.5</li></ol></summary>
+<div class="sol"><p class="ans">답: ② 42 0 -1</p><p>해설: <code>int("3.5")</code>는 소수점이 있는 문자열이라 ValueError → default인 -1. int는 문자열 "3.5"를 3으로 잘라 주지 않는다(<code>int(3.5)</code>처럼 실수 값이면 3).</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 34</span> 실습 7-3의 <code>parse_ages(["150", "151", "0"])</code>의 반환값은?
+<ol class="ch" data-a="1"><li><code>([150, 0], ['나이 범위 오류: 151'])</code></li><li><code>([0], ['나이 범위 오류: 150', '나이 범위 오류: 151'])</code></li><li><code>([150, 151, 0], [])</code></li><li><code>([150], ['나이 범위 오류: 151'])</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ①</p><p>해설: 조건이 <code>age &lt; 0 or age &gt; 150</code>이라 150과 0은 정상(경계 포함), 151만 오류. 예외가 나도 for는 계속 돌므로 "0"도 처리된다(④ 함정).</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">OX 11</span> 실습 7-3의 <code>safe_int(None)</code>을 호출하면 except 절이 실행되어 0이 반환된다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: <code>int(None)</code>은 ValueError가 아니라 <b>TypeError</b>다. safe_int는 ValueError만 잡으므로 TypeError가 그대로 전파된다(실행 확인).</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 35</span> 실습 7-3의 <code>parse_ages(["20", "abc", "-5", "30"])</code>에서 errors 리스트에 들어가는 두 메시지는 각각 어디서 발생한 예외인가?
+<ol class="ch" data-a="3"><li>둘 다 check_age의 raise</li><li>둘 다 int() 변환</li><li>"abc"는 int() 변환의 ValueError, "-5"는 check_age가 raise한 ValueError</li><li>"abc"는 TypeError, "-5"는 ValueError</li></ol></summary>
+<div class="sol"><p class="ans">답: ③</p><p>해설: 결과 <code>["invalid literal for int() with base 10: 'abc'", '나이 범위 오류: -5']</code>. 서로 다른 곳에서 난 ValueError를 하나의 <code>except ValueError as e</code>가 모두 잡는다.</p></div></details>
+
+<h3 id="w7-lab4">7-11) 실습 7-4 ScoreReport.py — 오류 줄 건너뛰고 보고서 만들기</h3>
+<pre><code>def parse_line(line):
+    # '이름,점수' → (이름, 점수). 형식이 틀리면 ValueError
+    name, score_text = line.split(",")
+    score = int(score_text)
+    if score &lt; 0 or score &gt; 100:
+        raise ValueError("범위 오류")
+    return name, score
+
+def load_scores(path):
+    # (정상 기록 리스트, 오류 줄 수). 빈 줄 무시, 파일이 없으면 ([], 0)
+    records, errors = [], 0
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    records.append(parse_line(line))
+                except ValueError:
+                    errors += 1
+    except FileNotFoundError:
+        return [], 0
+    return records, errors
+
+def summarize(records):
+    # (인원, 평균, 최고점 학생 이름), 기록이 없으면 (0, 0.0, None)
+    if not records:
+        return 0, 0.0, None
+    total = sum(score for _, score in records)
+    best = max(records, key=lambda r: r[1])
+    return len(records), round(total / len(records), 1), best[0]</code></pre>
+<p>scores.txt (빈 줄 포함):</p>
+<pre><code>김철수,85
+이영희,92
+박민수,abc
+최지우,100
+
+정하늘,150
+한소라</code></pre>
+<pre class="out">정상 기록 : [('김철수', 85), ('이영희', 92), ('최지우', 100)]
+오류 줄 수 : 3
+요약 : (3, 92.3, '최지우')
+보고서 : ['인원: 3', '평균: 92.3', '최고: 최지우', '오류 줄: 3']
+없는 파일 : ([], 0)</pre>
+<table>
+<tr><th>줄</th><th>결과</th><th>이유</th></tr>
+<tr><td>박민수,abc</td><td>ValueError</td><td><code>int("abc")</code></td></tr>
+<tr><td>정하늘,150</td><td>ValueError</td><td>직접 <code>raise ValueError("범위 오류")</code></td></tr>
+<tr><td>한소라</td><td>ValueError</td><td>split 결과가 1개라 <code>name, score_text =</code> 언패킹 실패 (not enough values to unpack)</td></tr>
+<tr><td>(빈 줄)</td><td>건너뜀</td><td><code>if not line: continue</code> — 오류 수에 안 셈</td></tr>
+</table>
+<div class="box tip"><div class="lbl">시험 포인트</div><b>중첩 try</b>: 안쪽 try(줄 하나의 ValueError → 그 줄만 건너뛰고 계속), 바깥 try(파일 없음 FileNotFoundError → ([], 0) 반환). 쉼표가 없거나 많아서 생기는 언패킹 실패도 ValueError다.</div>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 19</span> (실습 7-4 빈칸) <code>parse_line</code>의 빈칸에 들어갈 메서드 이름은?
+<pre><code>def parse_line(line):
+    name, score_text = line.______(",")
+    score = int(score_text)
+    ...</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>split</code></p><p>해설: "김철수,85".split(",") → ['김철수', '85']. 쉼표가 없으면 원소가 1개라 언패킹에서 ValueError가 자동으로 난다(힌트 주석).</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 36</span> 실습 7-4의 <code>parse_line</code>에 다음 줄을 넣었을 때 ValueError가 <b>발생하지 않는</b> 것은?
+<ol class="ch" data-a="4"><li><code>"박민수,abc"</code></li><li><code>"정하늘,150"</code></li><li><code>"한소라"</code></li><li><code>"이영희, 92"</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ④ <code>"이영희, 92"</code></p><p>해설: <code>int(" 92")</code>는 앞뒤 공백을 허용해 92가 된다 → ('이영희', 92). ①은 int 변환 실패, ②는 범위 초과로 직접 raise, ③은 언패킹 실패(값 1개). 실행 확인함.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 37</span> 위 scores.txt(빈 줄 1개 포함, 7줄)를 <code>load_scores</code>로 읽은 결과의 (정상 기록 수, 오류 줄 수)는?
+<ol class="ch" data-a="2"><li>(3, 2)</li><li>(3, 3)</li><li>(3, 4)</li><li>(4, 2)</li></ol></summary>
+<div class="sol"><p class="ans">답: ② (3, 3)</p><p>해설: 정상: 김철수·이영희·최지우. 오류: 박민수(abc), 정하늘(150), 한소라(쉼표 없음). 빈 줄은 continue로 건너뛰어 오류로 세지 않는다(③ 함정). 최지우 100은 범위 안.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 20</span> (실습 7-4) 존재하지 않는 파일 경로로 <code>load_scores(path)</code>를 호출했을 때의 반환값은? 또 이를 처리하는 except 절의 예외 이름은?</summary>
+<div class="sol"><p class="ans">답: <code>([], 0)</code>, <code>FileNotFoundError</code></p><p>해설: 바깥 try의 <code>except FileNotFoundError: return [], 0</code>. 안쪽의 except ValueError는 줄 단위 오류만 담당한다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">단답 21</span> (실습 7-4) <code>summarize([("김철수", 85), ("이영희", 92), ("최지우", 100)])</code>의 반환값은?</summary>
+<div class="sol"><p class="ans">답: <code>(3, 92.3, '최지우')</code></p><p>해설: 합 277 / 3 = 92.333... → <code>round(..., 1)</code> = 92.3. 최고점은 <code>max(records, key=lambda r: r[1])</code>로 점수 기준 → ('최지우', 100)의 [0].</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 5</span> 실습 7-4의 <code>load_scores</code>는 try 안에 또 try가 있는 중첩 구조다. 바깥 try와 안쪽 try가 각각 어떤 예외를 맡는지 쓰고, 만약 안쪽 try를 없애고 <code>except ValueError: errors += 1</code>을 바깥 try에 붙이면 scores.txt를 읽을 때 결과가 어떻게 달라지는지 설명하라.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><ul><li>바깥 try: 파일 열기 실패 <code>FileNotFoundError</code> → <code>([], 0)</code> 반환</li><li>안쪽 try: 줄 하나의 <code>ValueError</code>(형식·숫자·범위 오류) → 오류 수만 늘리고 <b>다음 줄로 계속</b></li><li>바깥에 붙이면: 첫 오류 줄(박민수,abc)에서 예외가 for문 밖으로 빠져나가 <b>읽기가 거기서 끝난다</b> → 그 뒤의 최지우(정상)를 못 읽어 기록 2개, 오류 1</li></ul></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 6</span> (실습 7-4 빈칸) <code>'이름,점수'</code> 형식의 줄을 받아 <code>(이름, 점수)</code> 튜플을 반환하는 <code>parse_line(line)</code>을 작성하라. 쉼표 형식이 틀리거나 숫자가 아니면 ValueError가 나야 하고, 점수가 0~100이 아니면 <code>ValueError("범위 오류")</code>를 직접 일으킨다.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><pre><code>def parse_line(line):
+    name, score_text = line.split(",")
+    score = int(score_text)
+    if score &lt; 0 or score &gt; 100:
+        raise ValueError("범위 오류")
+    return name, score</code></pre><ul><li>split(",") 후 두 변수로 언패킹 → 형식 오류는 자동으로 ValueError</li><li>int() 변환 → 숫자 아니면 자동으로 ValueError</li><li>범위 검사 후 raise ValueError("범위 오류"), 정상이면 튜플 반환</li></ul></div></details>
+</section>

@@ -1,0 +1,1060 @@
+<section class="week" id="w12">
+<h2>12장 · 모듈과 패키지</h2>
+<p><b>import 네 가지 형태</b>(어떤 이름이 만들어지는가 → NameError 함정), 표준 모듈 <b>math</b>(floor/ceil/trunc/round 비교), <b>random</b>(randint vs randrange, shuffle은 None), <b>datetime</b>(date 빼기 = timedelta, weekday), os.path, <b>__name__ == "__main__"</b>, <b>__all__</b>, 패키지와 <b>__init__.py</b>·상대 import, pip·venv. 실습 4개(StdModules, Stats, Shapes, StockUtil)의 빈칸과 출력이 그대로 문제 재료다.</p>
+
+<h3 id="w12-term">12-1) 모듈 · 패키지 · 라이브러리</h3>
+<div class="box def"><div class="lbl">정의</div>
+<b>모듈</b> = 파이썬 코드가 담긴 <b>.py 파일 하나</b>. 코드를 나누고 재사용하는 단위.<br>
+<b>패키지</b> = 모듈을 모아 둔 <b>폴더</b>(<code>__init__.py</code> 포함).<br>
+<b>라이브러리</b> = 모듈·패키지를 묶어 배포하는 코드 꾸러미(비공식 용어).</div>
+<table>
+<tr><th>용어</th><th>정의</th><th>예</th></tr>
+<tr><td>모듈</td><td>.py 파일 하나</td><td>math, random, Chapter12_2_Stats</td></tr>
+<tr><td>패키지</td><td>모듈을 모아 둔 폴더(__init__.py)</td><td>Chapter12_3_geo <span class="fix">(슬라이드는 os.path도 예로 들었지만 os.path는 패키지가 아니라 모듈이다)</span></td></tr>
+<tr><td>표준 라이브러리</td><td>파이썬 설치 때 함께 설치되는 모듈 모음</td><td>math, os, datetime</td></tr>
+<tr><td>외부(서드파티) 라이브러리</td><td>따로 설치해야 쓰는 것(pip)</td><td>numpy, pandas, requests</td></tr>
+</table>
+<table>
+<tr><th>문제(한 파일에 다 쓰면)</th><th>모듈로 해결</th></tr>
+<tr><td>파일이 길어져 찾기·고치기 어렵다</td><td>기능별로 파일을 나눈다</td></tr>
+<tr><td>다른 프로그램에서 쓰려면 복사·붙여넣기</td><td>import 한 줄로 재사용</td></tr>
+<tr><td>함수 이름이 겹친다</td><td>모듈마다 이름공간이 따로 → <code>a.f()</code>와 <code>b.f()</code> 구분</td></tr>
+<tr><td>수학·날짜·난수를 직접 만들기 어렵다</td><td>표준 모듈을 가져다 쓴다</td></tr>
+</table>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 1</span> 패키지(package)의 정의로 옳은 것은?
+<ol class="ch" data-a="2"><li>파이썬 코드가 담긴 .py 파일 하나</li><li>모듈을 모아 둔 폴더(__init__.py 포함)</li><li>PyPI에서 패키지를 내려받아 설치하는 도구</li><li>파이썬을 설치하면 함께 설치되는 모듈 모음</li></ol></summary>
+<div class="sol"><p class="ans">답: ② 모듈을 모아 둔 폴더(__init__.py 포함)</p><p>해설: ①은 모듈, ③은 pip, ④는 표준 라이브러리의 정의다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 2</span> 다음 중 표준 라이브러리가 <b>아닌</b> 것은?
+<ol class="ch" data-a="4"><li>math</li><li>os</li><li>datetime</li><li>pandas</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ pandas</p><p>해설: pandas(numpy, requests도)는 외부 라이브러리라 <code>pip install</code>로 따로 설치해야 한다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">OX 1</span> numpy는 파이썬 설치 시 함께 들어 있으므로 설치 없이 바로 <code>import numpy</code> 할 수 있다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: numpy는 외부 라이브러리다. 설치하지 않고 import 하면 <code>ModuleNotFoundError: No module named 'numpy'</code>.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 1</span> 함수 여러 개를 담은 <code>.py</code> 파일 하나를 무엇이라 하는가?</summary>
+<div class="sol"><p class="ans">답: 모듈(module)</p><p>해설: 모듈을 모아 둔 폴더가 패키지다.</p></div></details>
+
+<h3 id="w12-import" data-star>12-2) import의 네 가지 형태와 별칭</h3>
+<table>
+<tr><th>형태</th><th>예</th><th>사용</th><th>만들어지는 이름 / 특징</th></tr>
+<tr><td>① import 모듈</td><td><code>import math</code></td><td><code>math.sqrt(4)</code></td><td><code>math</code> 하나. 출처가 분명, <b>권장</b></td></tr>
+<tr><td>② import 모듈 as 별칭</td><td><code>import datetime as dt</code></td><td><code>dt.date(2026, 1, 1)</code></td><td><code>dt</code>만. 원래 이름 <code>datetime</code>은 <b>없음</b></td></tr>
+<tr><td>③ from 모듈 import 이름</td><td><code>from math import sqrt, pi</code></td><td><code>sqrt(4)</code></td><td><code>sqrt</code>, <code>pi</code>만. <b><code>math</code>는 없음</b></td></tr>
+<tr><td>④ from 모듈 import *</td><td><code>from math import *</code></td><td><code>sqrt(4)</code></td><td>모든 공개 이름. <b>비권장</b></td></tr>
+</table>
+<pre><code>import math
+print(math.sqrt(16))   # 4.0
+print(math.pi)         # 3.141592653589793
+print(sqrt(16))        # NameError: name 'sqrt' is not defined</code></pre>
+<pre><code>print(pow(2, 3))        # 내장 pow → 8
+from math import pow    # 내장 pow를 math.pow로 덮어씀
+print(pow(2, 3))        # math.pow는 항상 float → 8.0</code></pre>
+<table>
+<tr><th>관례적 별칭</th><th></th></tr>
+<tr><td><code>import numpy as np</code></td><td><code>import pandas as pd</code></td></tr>
+<tr><td><code>import matplotlib.pyplot as plt</code></td><td><code>import tkinter as tk</code></td></tr>
+</table>
+<div class="box def"><div class="lbl">from … import * 가 위험한 이유</div>
+① 어떤 이름이 들어왔는지 알 수 없다 ② 여러 모듈을 *로 가져오면 이름이 겹쳐 <b>나중 것이 앞의 것을 덮어쓴다</b> ③ 내가 만든 변수·함수를 조용히 덮어쓴다. 대화형(IDLE)에서 잠깐 시험할 때 말고는 쓰지 않는다.</div>
+<div class="box def"><div class="lbl">import 문 위치와 순서</div>
+파일 맨 위(설명 문자열 바로 아래)에 모아 쓴다 / <b>표준 → 외부(서드파티) → 내 모듈</b> 순, 묶음 사이 빈 줄 / 한 줄에 하나씩(<code>import os, sys</code>보다 두 줄) / 쓰지 않는 import는 지운다. 함수 안에서도 import 할 수는 있다.</div>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+"그 import 뒤에 <b>어떤 이름이 생기는가</b>"만 따지면 된다. <code>from math import sqrt</code> 후 <code>math.sqrt</code> → NameError. <code>import datetime as dt</code> 후 <code>datetime.date</code> → NameError. 이름이 겹치면 <b>나중에 가져온 것</b>이 이긴다.</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 3</span> <code>import math</code>를 한 뒤 9의 제곱근을 구하는 올바른 코드는?
+<ol class="ch" data-a="4"><li><code>sqrt(9)</code></li><li><code>import.sqrt(9)</code></li><li><code>math(sqrt, 9)</code></li><li><code>math.sqrt(9)</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ④ math.sqrt(9)</p><p>해설: <code>import math</code>는 <code>math</code>라는 이름만 만든다. ①은 NameError.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 4</span> 다음 코드의 실행 결과는?
+<pre><code>from math import sqrt
+print(math.sqrt(4))</code></pre>
+<ol class="ch" data-a="2"><li>2.0</li><li>NameError</li><li>AttributeError</li><li>ImportError</li></ol></summary>
+<div class="sol"><p class="ans">답: ② NameError</p><p>해설: from 형태는 <code>sqrt</code>만 만들고 <code>math</code>라는 이름은 만들지 않는다. (<code>name 'math' is not defined</code>)</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 5</span> 다음 코드의 실행 결과는?
+<pre><code>import datetime as dt
+print(datetime.date(2026, 1, 1))</code></pre>
+<ol class="ch" data-a="4"><li>2026-01-01</li><li>TypeError</li><li>AttributeError</li><li>NameError</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ NameError</p><p>해설: 별칭을 붙이면 원래 이름 <code>datetime</code>은 만들어지지 않는다. <code>dt.date(2026, 1, 1)</code>로 써야 한다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 6</span> 다음 코드의 출력은?
+<pre><code>print(pow(2, 3))
+from math import pow
+print(pow(2, 3))</code></pre>
+<ol class="ch" data-a="2"><li>8 다음 8</li><li>8 다음 8.0</li><li>8.0 다음 8.0</li><li>8 다음 NameError</li></ol></summary>
+<div class="sol"><p class="ans">답: ② 8 다음 8.0</p><p>해설: 첫 줄은 내장 pow(정수 8). <code>from math import pow</code>가 이름 pow를 math.pow로 덮어쓰고, math.pow는 항상 float를 돌려준다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 7</span> 다음 코드의 출력은?
+<pre><code>from math import *
+from random import *
+print(pow(2, 3))</code></pre>
+<ol class="ch" data-a="2"><li>8</li><li>8.0</li><li>NameError</li><li>실행할 때마다 다르다</li></ol></summary>
+<div class="sol"><p class="ans">답: ② 8.0</p><p>해설: <code>from math import *</code>가 내장 pow를 math.pow로 덮는다. random 모듈은 *로 내보내는 이름에 pow가 없으므로 그대로 math.pow → 8.0. 이렇게 "어느 모듈의 이름인지" 알기 어려운 것이 * 를 쓰지 말라는 이유다. (실행 확인)</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 8</span> 관례적 별칭으로 <b>옳지 않은</b> 것은?
+<ol class="ch" data-a="3"><li><code>import numpy as np</code></li><li><code>import pandas as pd</code></li><li><code>import matplotlib.pyplot as mp</code></li><li><code>import tkinter as tk</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ③ import matplotlib.pyplot as mp</p><p>해설: matplotlib.pyplot의 관례적 별칭은 <code>plt</code>다. 문법상 오류는 아니지만 팀원이 알아보기 쉬운 관례 이름을 쓴다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 9</span> 파일 맨 위에 import 문을 모아 쓸 때 권장되는 순서는?
+<ol class="ch" data-a="3"><li>내 모듈 → 외부 라이브러리 → 표준 라이브러리</li><li>외부 라이브러리 → 표준 라이브러리 → 내 모듈</li><li>표준 라이브러리 → 외부 라이브러리 → 내 모듈</li><li>모듈 이름의 알파벳 순서</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ 표준 → 외부 → 내 모듈</p><p>해설: 묶음 사이에는 빈 줄을 두고, 한 줄에 하나씩 쓴다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">OX 2</span> <code>from 모듈 import *</code>는 들어오는 이름이 분명하므로 가장 권장되는 방식이다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: 어떤 이름이 들어왔는지 알 수 없고 이름을 덮어쓸 수 있어 <b>비권장</b>이다. 권장은 <code>import 모듈</code>.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 2</span> <code>import datetime as dt</code>에서 <code>dt</code>처럼 모듈에 붙인 다른 이름을 무엇이라 하는가?</summary>
+<div class="sol"><p class="ans">답: 별칭(alias)</p><p>해설: as 뒤의 이름. 별칭을 쓰면 원래 이름은 만들어지지 않는다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 3</span> 다음 코드의 출력 결과를 쓰시오.
+<pre><code>from math import sqrt, pi
+print(sqrt(25), pi)</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>5.0 3.141592653589793</code></p><p>해설: 쉼표로 여러 이름을 한꺼번에 가져온다. sqrt는 항상 float(5.0)를 돌려준다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 1</span> <code>import math</code>와 <code>from math import sqrt</code>의 차이를 사용하는 방법 관점에서 2~3문장으로 설명하시오.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><p><code>import math</code>는 <code>math</code>라는 이름 하나를 만들어 <code>math.sqrt(4)</code>처럼 모듈 이름을 붙여 쓴다. <code>from math import sqrt</code>는 <code>sqrt</code> 이름을 직접 만들어 <code>sqrt(4)</code>처럼 접두어 없이 쓰며, 이때 <code>math</code>라는 이름은 만들어지지 않는다.</p><ul><li>모듈 이름 접두어 사용</li><li>이름을 직접 가져옴</li><li>from 형태에서는 math 이름이 없음(math.sqrt → NameError)</li></ul></div></details>
+
+<h3 id="w12-ns">12-3) 이름공간 · 모듈 살펴보기 · import 오류</h3>
+<div class="box def"><div class="lbl">이름공간(namespace)</div>
+같은 이름이라도 <b>모듈마다 따로</b> 있다(김철수와 이철수: 성이 다르면 다른 사람). <code>pi</code>는 현재 파일의 pi, <code>math.pi</code>는 math 모듈의 pi. 그래서 <code>import 모듈</code> 방식은 내 변수와 이름이 겹치지 않는다.</div>
+<pre><code>import math
+pi = 3
+print(pi)          # 3          (내 변수)
+print(math.pi)     # 3.14159... (math의 pi)</code></pre>
+<table>
+<tr><th>도구</th><th>하는 일</th><th>예</th></tr>
+<tr><td><code>dir(모듈)</code></td><td>모듈 안의 이름 목록</td><td><code>dir(math)</code> → ['acos', ..., 'pi', 'sqrt', ...]</td></tr>
+<tr><td><code>help(모듈.함수)</code></td><td>함수 설명서(docstring) 출력</td><td><code>help(math.sqrt)</code></td></tr>
+<tr><td><code>모듈.__doc__</code></td><td>모듈의 설명 문자열</td><td><code>print(math.__doc__)</code></td></tr>
+<tr><td><code>모듈.__name__</code></td><td>모듈의 이름</td><td><code>math.__name__</code> → 'math'</td></tr>
+<tr><td><code>모듈.__file__</code></td><td>실제로 읽은 파일 경로</td><td><code>print(mymod.__file__)</code></td></tr>
+</table>
+<table>
+<tr><th>오류 메시지</th><th>원인</th><th>해결</th></tr>
+<tr><td><code>ModuleNotFoundError: No module named 'x'</code></td><td>모듈을 못 찾음(철자, 미설치, 폴더 위치)</td><td>철자 확인, pip install, 같은 폴더에 두기</td></tr>
+<tr><td><code>ImportError: cannot import name 'y' from 'x'</code></td><td>모듈은 있으나 그 이름이 없음</td><td>dir(x)로 이름 확인</td></tr>
+<tr><td><code>AttributeError: module 'math' has no attribute 'sqr'</code></td><td><code>math.sqr</code>처럼 없는 이름 사용</td><td>철자 확인(sqrt)</td></tr>
+<tr><td><code>NameError: name 'sqrt' is not defined</code></td><td><code>import math</code>만 하고 sqrt 단독 사용</td><td>math.sqrt 또는 from math import sqrt</td></tr>
+</table>
+<p><b>ModuleNotFoundError는 ImportError의 자식(한 종류)</b>이다.</p>
+<div class="box def"><div class="lbl">import는 한 번만 실행된다</div>
+첫 import: 파일을 찾아 <b>처음부터 끝까지 실행</b>하고 <code>sys.modules</code>에 등록. 두 번째 import: 이미 등록되어 있으므로 <b>실행하지 않고 재사용</b>. 수정한 모듈을 다시 읽으려면 파이썬을 다시 시작하거나 <code>importlib.reload(모듈)</code>.</div>
+<pre><code># mymod.py
+print("불러오는 중", __name__)
+
+# t1.py
+import sys    # (슬라이드에는 빠져 있음)
+import mymod
+import mymod        # 두 번째
+print("mymod" in sys.modules)</code></pre>
+<pre class="out">불러오는 중 mymod
+True</pre>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+<b>모듈이 없다</b> → ModuleNotFoundError / <b>from에서 이름이 없다</b> → ImportError / <b>모듈.이름에서 이름이 없다</b> → AttributeError / <b>이름 자체가 안 만들어졌다</b> → NameError. 같은 모듈을 두 번 import 해도 출력은 한 번.</div>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 10</span> 다음 코드의 출력은?
+<pre><code>import math
+pi = 3
+print(pi, round(math.pi, 2))</code></pre>
+<ol class="ch" data-a="1"><li>3 3.14</li><li>3.14 3.14</li><li>3 3</li><li>NameError</li></ol></summary>
+<div class="sol"><p class="ans">답: ① 3 3.14</p><p>해설: <code>pi</code>는 현재 파일의 이름공간, <code>math.pi</code>는 math 모듈의 이름공간에 있어 서로 덮어쓰지 않는다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 11</span> 모듈 안에 어떤 이름(함수·변수)이 있는지 목록으로 확인하는 도구는?
+<ol class="ch" data-a="2"><li><code>help(모듈)</code></li><li><code>dir(모듈)</code></li><li><code>모듈.__doc__</code></li><li><code>모듈.__name__</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ② dir(모듈)</p><p>해설: help는 설명서, __doc__은 설명 문자열, __name__은 모듈 이름이다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 12</span> <code>from math import nothing</code>을 실행하면 나는 오류는?
+<ol class="ch" data-a="3"><li>AttributeError</li><li>NameError</li><li>ImportError: cannot import name 'nothing'</li><li>ModuleNotFoundError</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ ImportError</p><p>해설: math 모듈은 있으나 그 안에 nothing이라는 이름이 없다. 모듈 자체가 없을 때가 ModuleNotFoundError, <code>math.nothing</code>처럼 점으로 접근할 때가 AttributeError.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 13</span> mymod.py가 아래와 같을 때 t1.py의 실행 결과는?
+<pre><code># mymod.py
+print("불러오는 중", __name__)
+
+# t1.py
+import sys
+import mymod
+import mymod
+print("mymod" in sys.modules)</code></pre>
+<ol class="ch" data-a="2"><li>"불러오는 중 mymod" 두 번, 그다음 True</li><li>"불러오는 중 mymod" 한 번, 그다음 True</li><li>"불러오는 중 __main__" 한 번, 그다음 True</li><li>"불러오는 중 mymod" 한 번, 그다음 False</li></ol></summary>
+<div class="sol"><p class="ans">답: ② 한 번, 그다음 True</p><p>해설: 첫 import 때 파일 전체를 실행하고 sys.modules에 등록한다. 두 번째는 등록된 것을 재사용하므로 다시 실행하지 않는다. import된 모듈의 __name__은 "mymod".</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 4</span> <code>import math</code> 후 <code>math.sqr(4)</code>를 실행하면 나는 오류의 이름은?</summary>
+<div class="sol"><p class="ans">답: <code>AttributeError</code></p><p>해설: <code>module 'math' has no attribute 'sqr'</code>. 모듈은 있는데 점 뒤의 이름이 없을 때다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">OX 3</span> ModuleNotFoundError는 ImportError의 한 종류(자식 오류)다.
+<ol class="ch ox" data-a="1"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: O</p><p>해설: 그래서 <code>except ImportError:</code>로 ModuleNotFoundError도 잡힌다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 5</span> IDLE 셸을 켜 둔 채 모듈을 수정했다. 셸을 재시작하지 않고 수정한 모듈을 다시 읽어 들이는 함수는? (모듈.함수 형태)</summary>
+<div class="sol"><p class="ans">답: <code>importlib.reload(모듈)</code></p><p>해설: 이미 import된 모듈은 sys.modules에 캐시되어 다시 import 해도 새로 읽지 않는다. 또는 Run &gt; Restart Shell.</p></div></details>
+
+<h3 id="w12-math">12-4) math 모듈</h3>
+<table>
+<tr><th>코드</th><th>결과</th><th>설명</th></tr>
+<tr><td><code>math.pi</code> / <code>math.e</code></td><td>3.141592653589793 / 2.718281828459045</td><td>상수(괄호 없음)</td></tr>
+<tr><td><code>math.sqrt(2)</code></td><td>1.4142135623730951</td><td>제곱근, <b>항상 float</b></td></tr>
+<tr><td><code>math.pow(2, 10)</code> / <code>2 ** 10</code></td><td>1024.0 / 1024</td><td>math.pow는 float</td></tr>
+<tr><td><code>math.factorial(5)</code></td><td>120</td><td>5! (정수만)</td></tr>
+<tr><td><code>math.gcd(12, 18)</code></td><td>6</td><td>최대공약수</td></tr>
+<tr><td><code>math.log10(1000)</code></td><td>3.0</td><td>상용로그</td></tr>
+<tr><td><code>math.hypot(3, 4)</code></td><td>5.0</td><td>빗변 √(3²+4²)</td></tr>
+<tr><td><code>math.degrees(math.pi)</code></td><td>180.0</td><td>라디안 → 도</td></tr>
+</table>
+<p><code>math.sin</code>, <code>math.cos</code>는 <b>라디안</b>을 받는다. 도(°)는 <code>math.radians(30)</code>으로 바꾼다. <code>math.sqrt(-1)</code> → <code>ValueError: math domain error</code>.</p>
+<table>
+<tr><th>값</th><th>floor</th><th>ceil</th><th>trunc</th><th>round</th></tr>
+<tr><td>3.7</td><td>3</td><td>4</td><td>3</td><td>4</td></tr>
+<tr><td>-3.7</td><td><b>-4</b></td><td><b>-3</b></td><td>-3</td><td>-4</td></tr>
+<tr><td>3.2</td><td>3</td><td>4</td><td>3</td><td>3</td></tr>
+<tr><td>2.5</td><td>2</td><td>3</td><td>2</td><td><b>2</b> (짝수로)</td></tr>
+<tr><td>3.5</td><td>3</td><td>4</td><td>3</td><td><b>4</b> (짝수로)</td></tr>
+</table>
+<div class="box def"><div class="lbl">규칙</div>
+<b>floor</b>: 항상 작은 쪽 정수 / <b>ceil</b>: 항상 큰 쪽 정수 / <b>trunc</b>: 소수 부분 버림(0 쪽으로) / <b>round</b>: 가장 가까운 정수, 정확히 .5면 <b>짝수 쪽</b>. 넷 다 결과는 int.</div>
+<pre><code>import math
+print(0.1 + 0.2)                      # 0.30000000000000004
+print(0.1 + 0.2 == 0.3)               # False
+print(math.isclose(0.1 + 0.2, 0.3))   # True</code></pre>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+음수에서 floor/ceil이 갈린다(floor(-3.7) = -4). round(2.5) = 2. 실수 비교는 <code>==</code> 대신 <code>math.isclose(a, b)</code>(0.1은 2진수로 정확히 표현되지 않음). 금액처럼 정확해야 하면 정수(원 단위)나 decimal.</div>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 14</span> <code>math.floor(-3.7)</code>의 값은?
+<ol class="ch" data-a="4"><li>-3.0</li><li>-3</li><li>3</li><li>-4</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ -4</p><p>해설: floor는 항상 작은 쪽 정수. -3.7보다 작은 정수 중 가장 큰 것은 -4. 결과는 int라서 -4.0이 아니다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 6</span> 다음 코드의 출력 결과를 쓰시오.
+<pre><code>import math
+print(math.ceil(-3.7), math.trunc(-3.7), round(-3.7))</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>-3 -3 -4</code></p><p>해설: ceil은 큰 쪽(-3), trunc는 0 쪽으로 버림(-3), round는 가장 가까운 정수(-4).</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 15</span> <code>print(round(2.5), round(3.5))</code>의 출력은?
+<ol class="ch" data-a="3"><li>3 4</li><li>2 3</li><li>2 4</li><li>3 3</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ 2 4</p><p>해설: 정확히 .5이면 짝수 쪽으로 반올림한다. 2.5 → 2, 3.5 → 4. "사사오입"으로 3 4를 고르면 함정.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 16</span> 다음 중 결과가 <b>float</b>인 것은?
+<ol class="ch" data-a="4"><li><code>math.factorial(5)</code></li><li><code>math.gcd(12, 18)</code></li><li><code>math.floor(3.7)</code></li><li><code>math.sqrt(16)</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ④ math.sqrt(16)</p><p>해설: sqrt는 항상 float(4.0). factorial 120, gcd 6, floor 3은 모두 int.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 17</span> 30도의 사인 값을 올바르게 구하는 코드는?
+<ol class="ch" data-a="2"><li><code>math.sin(30)</code></li><li><code>math.sin(math.radians(30))</code></li><li><code>math.sin(math.degrees(30))</code></li><li><code>math.radians(math.sin(30))</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ② math.sin(math.radians(30))</p><p>해설: math.sin은 라디안을 받는다. 도를 라디안으로 바꾸는 함수가 radians, 반대가 degrees.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 4</span> <code>print(0.1 + 0.2 == 0.3)</code>의 출력은 True다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: 0.1 + 0.2 = 0.30000000000000004라서 False. <code>math.isclose(0.1 + 0.2, 0.3)</code>이 True.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 7</span> 두 실수가 (아주 작은 오차를 무시하고) 같은지 비교할 때 <code>==</code> 대신 쓰는 math 함수는?</summary>
+<div class="sol"><p class="ans">답: <code>math.isclose(a, b)</code></p><p>해설: 0.1 같은 수는 2진수로 정확히 표현되지 않아 ==가 False가 될 수 있다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 8</span> 다음 코드의 출력 결과를 쓰시오.
+<pre><code>import math
+print(math.hypot(3, 4), math.log10(1000), math.pow(2, 10))</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>5.0 3.0 1024.0</code></p><p>해설: 세 함수 모두 float를 돌려준다. 2 ** 10이었다면 1024(int).</p></div></details>
+
+<h3 id="w12-random">12-5) random 모듈</h3>
+<table>
+<tr><th>함수</th><th>하는 일</th><th>예</th></tr>
+<tr><td><code>random.random()</code></td><td>0 이상 1 미만 실수</td><td>0.7134...</td></tr>
+<tr><td><code>random.randint(a, b)</code></td><td>a 이상 <b>b 이하(포함)</b> 정수</td><td>randint(1, 6) → 1~6</td></tr>
+<tr><td><code>random.randrange(a, b)</code></td><td>a 이상 <b>b 미만</b> 정수(range와 같음)</td><td>randrange(5) → 0~4</td></tr>
+<tr><td><code>random.choice(시퀀스)</code></td><td>하나를 무작위로 선택</td><td>choice("가위바위보")</td></tr>
+<tr><td><code>random.sample(시퀀스, k)</code></td><td><b>중복 없이</b> k개 선택(새 리스트)</td><td>sample(range(1, 46), 6)</td></tr>
+<tr><td><code>random.shuffle(리스트)</code></td><td>리스트를 <b>제자리에서</b> 섞음, <b>None 반환</b></td><td>shuffle(cards)</td></tr>
+<tr><td><code>random.uniform(a, b)</code></td><td>a ~ b 사이 실수</td><td>uniform(1.5, 2.5)</td></tr>
+</table>
+<pre><code>import random
+dice = random.randint(1, 6)                     # 1~6 (6 포함)
+cards = ["A", "B", "C", "D"]
+random.shuffle(cards)                           # cards 자체가 바뀜, 반환값 None
+pick = random.choice(cards)
+lotto = sorted(random.sample(range(1, 46), 6))  # 로또 번호 패턴</code></pre>
+<pre><code>random.seed(1)
+a = [random.randint(1, 6) for _ in range(5)]
+random.seed(1)
+b = [random.randint(1, 6) for _ in range(5)]
+print(a == b)        # True : 같은 시작점이면 같은 순서의 난수</code></pre>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+randint(1, 6)은 6 포함, randrange(1, 6)은 6 미포함. <code>cards = random.shuffle(cards)</code>는 cards를 None으로 만든다. shuffle은 리스트만(튜플·문자열 불가). sample은 k 인자 필수. seed는 결과 검증용으로 고정(실제 서비스에서는 고정하지 않음).</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 18</span> 다음 중 결과로 6이 <b>나올 수 없는</b> 것은?
+<ol class="ch" data-a="4"><li><code>random.choice([1, 6])</code></li><li><code>random.randint(6, 6)</code></li><li><code>random.randint(1, 6)</code></li><li><code>random.randrange(1, 6)</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ④ random.randrange(1, 6)</p><p>해설: randrange는 range처럼 끝값을 포함하지 않아 1~5. randint(6, 6)은 항상 6.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 19</span> 다음 코드의 출력은?
+<pre><code>import random
+cards = ["A", "B", "C"]
+cards = random.shuffle(cards)
+print(cards)</code></pre>
+<ol class="ch" data-a="3"><li>섞인 리스트(예: ['C', 'A', 'B'])</li><li>['A', 'B', 'C']</li><li>None</li><li>TypeError</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ None</p><p>해설: shuffle은 리스트를 제자리에서 섞고 None을 돌려준다. 그 None을 cards에 다시 대입했으므로 None 출력. <code>random.shuffle(cards)</code>만 써야 한다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 20</span> 0 이상 1 미만의 실수를 무작위로 돌려주는 함수는?
+<ol class="ch" data-a="2"><li><code>random.randint(0, 1)</code></li><li><code>random.random()</code></li><li><code>random.choice(range(2))</code></li><li><code>random.randrange(1)</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ② random.random()</p><p>해설: ①③은 정수 0 또는 1, ④는 항상 0.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 21</span> <code>random.shuffle()</code>에 넣어 섞을 수 있는 것은?
+<ol class="ch" data-a="1"><li>리스트 <code>[1, 2, 3]</code></li><li>문자열 <code>"ABC"</code></li><li>튜플 <code>(1, 2, 3)</code></li><li>정수 <code>123</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ① 리스트</p><p>해설: shuffle은 대상 자체를 바꾸므로 바꿀 수 있는(mutable) 리스트여야 한다. 튜플·문자열은 TypeError.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 9</span> 실습1 make_lotto의 빈칸을 채우시오. (1~45 중 중복 없이 6개)
+<pre><code>def make_lotto():
+    numbers = random.________(range(1, 46), 6)
+    return sorted(numbers)</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>sample</code></p><p>해설: sample은 중복 없이 k개를 뽑아 새 리스트로 돌려준다. range(1, 46)은 1~45.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 5</span> <code>random.seed(1)</code> 후 뽑은 난수 5개와, 다시 <code>random.seed(1)</code> 후 뽑은 난수 5개는 같다.
+<ol class="ch ox" data-a="1"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: O</p><p>해설: seed는 난수 발생기의 시작점을 정한다. 시작점이 같으면 같은 순서의 난수가 나온다(실행 확인: a == b → True).</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 10</span> <code>random.sample(range(1, 46))</code>을 실행하면 어떤 오류가 나는가? 오류 이름과 원인을 쓰시오.</summary>
+<div class="sol"><p class="ans">답: <code>TypeError</code> — 뽑을 개수 k 인자가 빠짐</p><p>해설: <code>missing 1 required positional argument: 'k'</code>. <code>sample(range(1, 46), 6)</code>처럼 써야 한다.</p></div></details>
+
+<h3 id="w12-date" data-star>12-6) datetime 모듈</h3>
+<table>
+<tr><th>클래스</th><th>담는 정보</th><th>만들기</th></tr>
+<tr><td><code>date</code></td><td>연·월·일</td><td><code>datetime.date(2026, 10, 28)</code></td></tr>
+<tr><td><code>time</code></td><td>시·분·초</td><td><code>datetime.time(17, 56)</code></td></tr>
+<tr><td><code>datetime</code></td><td>날짜 + 시간</td><td><code>datetime.datetime(2026, 10, 28, 17, 56)</code></td></tr>
+<tr><td><code>timedelta</code></td><td>시간의 차이(기간)</td><td><code>datetime.timedelta(days=100)</code></td></tr>
+</table>
+<pre><code>import datetime              # 모듈 → datetime.date(...)
+from datetime import date    # 클래스 → date(...)
+import datetime as dt        # 별칭 → dt.date(...)
+# import datetime 후 datetime(2026, 1, 1) → TypeError: 'module' object is not callable</code></pre>
+<pre><code>import datetime as dt
+d = dt.date(2026, 10, 28)
+print(d)                          # 2026-10-28
+print(d.year, d.month, d.day)     # 2026 10 28  (속성, 괄호 없음)
+print(d.weekday())                # 2  (월=0 ... 일=6, 수요일)
+print(d.isoweekday())             # 3  (월=1 ... 일=7)
+print(dt.date.today())            # 오늘 날짜(실행하는 날마다 다름)</code></pre>
+<table>
+<tr><th>식</th><th>결과</th><th>자료형</th></tr>
+<tr><td><code>date(2026,12,25) - date(2026,10,28)</code></td><td>58 days, 0:00:00</td><td>timedelta</td></tr>
+<tr><td><code>(date(2026,12,25) - date(2026,10,28)).days</code></td><td>58</td><td>int</td></tr>
+<tr><td><code>date(2026,10,28) + timedelta(days=100)</code></td><td>2027-02-05</td><td>date</td></tr>
+<tr><td><code>date(2026,10,28) - timedelta(weeks=1)</code></td><td>2026-10-21</td><td>date</td></tr>
+<tr><td><code>date(2024,2,29) + timedelta(days=365)</code></td><td>2025-02-28</td><td>date (윤년 반영)</td></tr>
+<tr><td><code>date + date</code></td><td>TypeError</td><td>날짜끼리 더할 수 없음</td></tr>
+</table>
+<table>
+<tr><th>기호</th><th>의미</th><th>예 (2026-10-28 17:56:30)</th></tr>
+<tr><td>%Y / %y</td><td>연도 4자리 / 2자리</td><td>2026 / 26</td></tr>
+<tr><td>%m · %d</td><td>월 · 일 (0으로 채움)</td><td>10 · 28</td></tr>
+<tr><td>%H · %M · %S</td><td>시(24h) · 분 · 초</td><td>17 · 56 · 30</td></tr>
+<tr><td>%I · %p</td><td>시(12h) · 오전/오후</td><td>05 · PM</td></tr>
+<tr><td>%A · %B</td><td>요일 · 월 이름(영어)</td><td>Wednesday · October</td></tr>
+</table>
+<pre><code>d.strftime("%Y/%m/%d")                                       # '2026/10/28'  날짜 → 문자열
+dt.datetime.strptime("2026-03-01 09:30", "%Y-%m-%d %H:%M")   # datetime(2026, 3, 1, 9, 30)  문자열 → 날짜</code></pre>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+date − date = <b>timedelta</b>(일수는 <code>.days</code>). date + <b>timedelta</b> = date. date + date는 TypeError. weekday()는 월=0, isoweekday()는 월=1. str<b>f</b>time = <b>f</b>ormat(날짜→문자열), str<b>p</b>time = <b>p</b>arse(문자열→날짜), 서식이 안 맞으면 ValueError. 월이 13이면 <code>ValueError: month must be in 1..12</code>.</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 22</span> datetime 모듈에서 "100일" 같은 시간의 차이(기간)를 나타내는 클래스는?
+<ol class="ch" data-a="4"><li>date</li><li>time</li><li>datetime</li><li>timedelta</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ timedelta</p><p>해설: <code>datetime.timedelta(days=100)</code>. date는 연·월·일, time은 시·분·초, datetime은 둘 다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 23</span> <code>date(2026, 12, 25) - date(2026, 10, 28)</code>의 결과 자료형은?
+<ol class="ch" data-a="3"><li>int</li><li>date</li><li>timedelta</li><li>str</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ timedelta</p><p>해설: 날짜끼리 빼면 기간(timedelta, 58 days, 0:00:00)이 된다. 정수 일수는 <code>.days</code>로 얻는다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 11</span> 다음 코드의 출력 결과를 쓰시오.
+<pre><code>from datetime import date
+print((date(2026, 12, 25) - date(2026, 10, 28)).days)</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>58</code></p><p>해설: 10월 28일 → 10월 31일 3일 + 11월 30일 + 12월 25일 = 58. .days는 int.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 24</span> 2026-10-28은 수요일이다. 다음 코드의 출력은?
+<pre><code>import datetime as dt
+d = dt.date(2026, 10, 28)
+print(d.weekday(), d.isoweekday())</code></pre>
+<ol class="ch" data-a="2"><li>3 3</li><li>2 3</li><li>3 4</li><li>2 2</li></ol></summary>
+<div class="sol"><p class="ans">답: ② 2 3</p><p>해설: weekday()는 월요일 = 0이라 수요일 = 2, isoweekday()는 월요일 = 1이라 수요일 = 3.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 25</span> 다음 코드의 실행 결과는?
+<pre><code>import datetime
+d = datetime(2026, 1, 1)
+print(d)</code></pre>
+<ol class="ch" data-a="1"><li>TypeError: 'module' object is not callable</li><li>NameError: name 'datetime' is not defined</li><li>2026-01-01 00:00:00</li><li>AttributeError</li></ol></summary>
+<div class="sol"><p class="ans">답: ① TypeError</p><p>해설: <code>import datetime</code>으로 만든 이름 datetime은 <b>모듈</b>이다. 모듈을 함수처럼 호출해서 TypeError. <code>datetime.datetime(2026, 1, 1)</code>로 써야 한다. 이름은 있으므로 NameError가 아니다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 12</span> 다음 코드의 출력 결과를 쓰시오.
+<pre><code>from datetime import date, timedelta
+print(date(2026, 10, 28) + timedelta(days=100))</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>2027-02-05</code></p><p>해설: date + timedelta = date. 출력 형식은 YYYY-MM-DD.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 6</span> <code>date(2026, 1, 1) + date(2026, 1, 2)</code>처럼 날짜끼리 더할 수 있다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: TypeError(unsupported operand). 날짜끼리는 <b>빼기</b>만 되고, 날짜에 더하는 것은 항상 timedelta다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 26</span> <code>d = datetime.datetime(2026, 10, 28, 17, 56, 30)</code>일 때 <code>d.strftime("%y-%m-%d %H:%M")</code>의 결과는?
+<ol class="ch" data-a="2"><li>'2026-10-28 17:56'</li><li>'26-10-28 17:56'</li><li>'26-10-28 05:56'</li><li>'26-10-28 17:56:30'</li></ol></summary>
+<div class="sol"><p class="ans">답: ② '26-10-28 17:56'</p><p>해설: 소문자 %y는 연도 2자리, %H는 24시간제(12시간제는 %I → 05). %S가 없으므로 초는 안 나온다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 27</span> 다음 코드의 실행 결과는?
+<pre><code>import datetime as dt
+x = dt.datetime.strptime("2026/03/01", "%Y-%m-%d")
+print(x)</code></pre>
+<ol class="ch" data-a="3"><li>2026-03-01 00:00:00</li><li>TypeError</li><li>ValueError</li><li>'2026-03-01'</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ ValueError</p><p>해설: strptime의 서식이 문자열과 정확히 맞아야 한다. 문자열은 /, 서식은 - 이므로 <code>time data '2026/03/01' does not match format</code>.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 28</span> 실습1의 weekday_name 함수로 <code>weekday_name(datetime.date(2026, 12, 25))</code>를 호출하면? (2026-10-28이 수요일, 58일 뒤)
+<pre><code>def weekday_name(date):
+    names = ["월", "화", "수", "목", "금", "토", "일"]
+    return names[date.weekday()]</code></pre>
+<ol class="ch" data-a="2"><li>"목"</li><li>"금"</li><li>"토"</li><li>"수"</li></ol></summary>
+<div class="sol"><p class="ans">답: ② "금"</p><p>해설: 58일 = 8주 + 2일이므로 수요일에서 2일 뒤인 금요일. weekday() = 4 → names[4] = "금". (실행 확인)</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 13</span> date 객체를 <code>"2026/10/28"</code> 같은 <b>문자열</b>로 바꾸는 메서드 이름은? (반대 방향은 strptime)</summary>
+<div class="sol"><p class="ans">답: <code>strftime</code></p><p>해설: <code>d.strftime("%Y/%m/%d")</code>. f = format, p = parse로 외운다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 2</span> (실습1) <code>days_until(year, month, day, today)</code>를 작성하시오. today(date 객체)부터 지정한 날짜까지 남은 일 수(int)를 돌려준다. <code>import datetime</code>은 파일 맨 위에 있다.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><pre><code>def days_until(year, month, day, today):
+    target = datetime.date(year, month, day)
+    return (target - today).days</code></pre><ul><li><code>datetime.date(...)</code>로 날짜 객체 생성(모듈 이름 접두어 필수)</li><li>date − date = timedelta</li><li><code>.days</code>로 정수 일수 반환 (2026-10-28 → 12-25는 58)</li></ul></div></details>
+
+<h3 id="w12-os">12-7) os · os.path · sys · time</h3>
+<table>
+<tr><th>코드</th><th>결과</th></tr>
+<tr><td><code>os.path.join("data", "2026", "a.txt")</code></td><td>'data/2026/a.txt' (윈도우: data\2026\a.txt)</td></tr>
+<tr><td><code>os.path.basename("a/b/c.txt")</code></td><td>'c.txt' (파일 이름)</td></tr>
+<tr><td><code>os.path.dirname("a/b/c.txt")</code></td><td>'a/b' (폴더 부분)</td></tr>
+<tr><td><code>os.path.splitext("report.final.txt")</code></td><td>('report.final', '.txt') (<b>마지막 .</b> 기준)</td></tr>
+<tr><td><code>os.path.exists("nothing.txt")</code></td><td>False (없는 파일)</td></tr>
+<tr><td><code>os.path.isfile(...)</code> / <code>isdir(...)</code></td><td>파일인가 / 폴더인가 → True / False</td></tr>
+<tr><td><code>os.path.getsize(경로)</code></td><td>파일 크기(바이트)</td></tr>
+</table>
+<table>
+<tr><th>함수</th><th>하는 일</th></tr>
+<tr><td><code>os.getcwd()</code></td><td>현재 작업 폴더 경로</td></tr>
+<tr><td><code>os.listdir(경로)</code></td><td>폴더 안의 파일·폴더 이름 리스트</td></tr>
+<tr><td><code>os.mkdir(경로)</code></td><td>폴더 만들기 (이미 있으면 <b>FileExistsError</b>)</td></tr>
+<tr><td><code>os.rename(이전, 새)</code></td><td>이름 바꾸기</td></tr>
+<tr><td><code>os.remove(경로)</code></td><td>파일 삭제(복구 불가)</td></tr>
+</table>
+<pre><code>import os
+if not os.path.exists("out"):
+    os.mkdir("out")
+path = os.path.join("out", "a.txt")
+with open(path, "w") as f:
+    f.write("hi")</code></pre>
+<table>
+<tr><th>코드</th><th>의미</th></tr>
+<tr><td><code>sys.argv</code></td><td>실행 때 전달된 인자 리스트 (첫 원소는 파일 이름)</td></tr>
+<tr><td><code>sys.version_info</code></td><td>파이썬 버전 정보, (3, 12)처럼 비교 가능</td></tr>
+<tr><td><code>sys.path</code></td><td>모듈을 찾는 폴더 목록</td></tr>
+<tr><td><code>sys.exit()</code></td><td>프로그램 즉시 종료</td></tr>
+<tr><td><code>time.time()</code></td><td>현재 시각(초 단위 실수)</td></tr>
+<tr><td><code>time.perf_counter()</code></td><td>정밀한 시간 측정용 시계 (끝 − 시작 = 걸린 시간)</td></tr>
+<tr><td><code>time.sleep(초)</code></td><td>지정한 초 동안 멈춤</td></tr>
+</table>
+<p><code>import os.path</code>는 os.path만 쓸 때의 표기지만 실제로 만들어지는 이름은 <code>os</code>다. 경로를 <code>"data" + "/" + name</code>처럼 직접 이으면 운영체제에 따라 틀릴 수 있으니 <code>os.path.join</code>을 쓴다.</p>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+splitext는 (이름, 확장자) 튜플이고 확장자에 점이 붙는다('.txt'). 마지막 점 기준. basename = 파일 이름, dirname = 폴더 부분. 시간 측정은 perf_counter.</div>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 29</span> <code>os.path.splitext("report.final.txt")</code>의 결과는?
+<ol class="ch" data-a="1"><li><code>('report.final', '.txt')</code></li><li><code>('report', '.final.txt')</code></li><li><code>('report.final', 'txt')</code></li><li><code>['report', 'final', 'txt']</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ① ('report.final', '.txt')</p><p>해설: <b>마지막</b> 점을 기준으로 나누고, 확장자에는 점이 포함된다. 결과는 튜플.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 14</span> 다음 코드의 출력 결과를 쓰시오. (리눅스·맥 기준)
+<pre><code>import os
+print(os.path.basename("a/b/c.txt"), os.path.dirname("a/b/c.txt"))</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>c.txt a/b</code></p><p>해설: basename은 마지막 파일 이름, dirname은 그 앞의 폴더 부분.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 30</span> 파일을 열기 전에 그 파일이 있는지 확인할 때 쓰는 함수는?
+<ol class="ch" data-a="4"><li><code>os.getcwd()</code></li><li><code>os.listdir(경로)</code></li><li><code>os.path.getsize(경로)</code></li><li><code>os.path.exists(경로)</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ④ os.path.exists(경로)</p><p>해설: 있으면 True, 없으면 False. FileNotFoundError 예방 패턴이다. getcwd는 현재 폴더, listdir는 이름 목록, getsize는 크기.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">OX 7</span> <code>sys.argv</code>의 첫 번째 원소는 실행한 파일의 이름이다.
+<ol class="ch ox" data-a="1"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: O</p><p>해설: <code>python c2.py</code>로 실행하면 sys.argv는 ['c2.py']. 뒤에 붙인 인자가 그다음 원소가 된다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 31</span> 코드의 실행 시간을 정밀하게 재기 위해 "끝 − 시작"을 계산할 때 쓰는 함수는?
+<ol class="ch" data-a="2"><li><code>time.sleep()</code></li><li><code>time.perf_counter()</code></li><li><code>sys.exit()</code></li><li><code>os.getcwd()</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ② time.perf_counter()</p><p>해설: sleep은 멈추기, sys.exit는 종료, getcwd는 작업 폴더.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 15</span> 이미 존재하는 폴더 이름으로 <code>os.mkdir()</code>을 실행하면 나는 오류의 이름은?</summary>
+<div class="sol"><p class="ans">답: <code>FileExistsError</code></p><p>해설: 그래서 <code>if not os.path.exists("out"):</code>로 먼저 확인한 뒤 만든다.</p></div></details>
+
+<h3 id="w12-mymod">12-8) 모듈 만들기와 검색 경로(sys.path)</h3>
+<div class="box def"><div class="lbl">만드는 법</div>
+① 함수·변수를 .py 파일에 저장(예: mymath.py) ② 다른 파일에서 <code>import mymath</code> (<b>확장자 .py는 쓰지 않는다</b>) ③ <code>mymath.함수()</code>로 사용. 같은 폴더에 두면 된다.</div>
+<pre><code># mymath.py (모듈)
+PI = 3.14
+def area(r):
+    return PI * r * r
+def double(x):
+    return x * 2
+
+# main.py (사용 쪽)
+import mymath
+print(mymath.area(2))
+print(mymath.double(5))
+print(mymath.PI)</code></pre>
+<pre class="out">12.56
+10
+3.14</pre>
+<table>
+<tr><th>모듈 파일 이름 규칙</th><th>예 / 반례</th></tr>
+<tr><td>영문자·숫자·밑줄만, 숫자로 시작 금지</td><td>mymath (O) / 1math (X)</td></tr>
+<tr><td>하이픈(-)·공백 사용 불가</td><td>my_math (O) / my-math (X)</td></tr>
+<tr><td>관례: 소문자와 밑줄</td><td>stock_util (O)</td></tr>
+<tr><td>표준 모듈과 같은 이름 금지</td><td>random.py, math.py (X)</td></tr>
+</table>
+<table>
+<tr><th>검색 순서 (sys.path)</th><th>폴더</th></tr>
+<tr><td>1</td><td><b>실행한 파일이 있는 폴더</b> (sys.path[0]) ← 내가 만든 모듈은 여기</td></tr>
+<tr><td>2</td><td>환경변수 PYTHONPATH에 적힌 폴더</td></tr>
+<tr><td>3</td><td>표준 라이브러리 폴더(math, os ...)</td></tr>
+<tr><td>4</td><td>site-packages 폴더(pip로 설치한 외부 라이브러리)</td></tr>
+</table>
+<p>앞에서부터 차례로 찾고 <b>처음 발견한 것</b>을 쓴다. <code>sys.path.append("C:/my_modules")</code>로 검색 폴더를 추가할 수 있지만 임시방편이다.</p>
+<pre><code># 같은 폴더의 random.py
+def randint(a, b):
+    return 4
+
+# t.py
+import random
+print(random.randint(1, 6))   # 4
+random.choice([1])            # AttributeError: module 'random' has no attribute 'choice'</code></pre>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+현재 폴더가 먼저 검색되므로 내 random.py가 표준 random을 <b>가린다</b>. 해결: 파일 이름을 바꾸고 __pycache__도 지운다. <code>import mymath.py</code>는 오류(.py를 하위 모듈로 해석 → ModuleNotFoundError).</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 32</span> 파이썬이 import할 모듈을 찾을 때 <b>가장 먼저</b> 검색하는 곳은?
+<ol class="ch" data-a="1"><li>실행한 파일이 있는 폴더</li><li>표준 라이브러리 폴더</li><li>site-packages 폴더</li><li>인터넷(PyPI)</li></ol></summary>
+<div class="sol"><p class="ans">답: ① 실행한 파일이 있는 폴더</p><p>해설: sys.path[0]. 이어서 PYTHONPATH → 표준 라이브러리 → site-packages. PyPI는 검색하지 않는다(pip install로 내려받는 곳).</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 33</span> 다음 중 import 할 수 있는 모듈 파일 이름으로 가장 알맞은 것은?
+<ol class="ch" data-a="4"><li>my-math.py</li><li>1math.py</li><li>my math.py</li><li>stock_util.py</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ stock_util.py</p><p>해설: 하이픈·공백 불가, 숫자로 시작 불가. 관례는 소문자와 밑줄.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 34</span> 같은 폴더에 아래 random.py를 만들어 두고 t.py를 실행했다. 결과는?
+<pre><code># random.py
+def randint(a, b):
+    return 4
+
+# t.py
+import random
+print(random.randint(1, 6))
+print(random.choice([1]))</code></pre>
+<ol class="ch" data-a="3"><li>1~6 사이 난수 출력 후 1</li><li>4 출력 후 1</li><li>4 출력 후 AttributeError</li><li>ImportError로 바로 중단</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ 4 출력 후 AttributeError</p><p>해설: 실행한 파일의 폴더가 먼저 검색되어 내 random.py가 표준 random을 가린다. 내 파일에는 choice가 없으므로 <code>module 'random' has no attribute 'choice'</code>.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 16</span> 모듈을 찾는 폴더 목록이 들어 있는 sys 모듈의 리스트 이름은?</summary>
+<div class="sol"><p class="ans">답: <code>sys.path</code></p><p>해설: 첫 항목 sys.path[0]은 실행한 파일의 폴더.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 17</span> 위의 mymath.py(PI = 3.14, area(r) = PI * r * r)를 import 한 뒤 <code>print(mymath.area(10), mymath.double(mymath.PI))</code>의 출력을 쓰시오.</summary>
+<div class="sol"><p class="ans">답: <code>314.0 6.28</code></p><p>해설: 3.14 * 10 * 10 = 314.0(float), double(3.14) = 6.28. 모듈의 변수도 <code>모듈.이름</code>으로 읽는다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 8</span> 내가 만든 mymath.py를 가져올 때는 <code>import mymath.py</code>처럼 확장자까지 써야 한다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: 확장자 없이 <code>import mymath</code>. .py를 붙이면 "mymath 패키지의 py 모듈"로 해석해 <code>ModuleNotFoundError: No module named 'mymath.py'</code>.</p></div></details>
+
+<h3 id="w12-name" data-star>12-9) __name__ 과 main() 패턴, __all__</h3>
+<div class="box def"><div class="lbl">__name__</div>
+모듈의 이름표. 파일을 <b>직접 실행</b>하면 <code>__name__ == "__main__"</code>, <b>import 되면</b> 모듈 이름(파일 이름에서 .py 뺀 것). 그래서 <code>if __name__ == "__main__":</code>은 "이 파일을 직접 실행했는가?"를 묻는 조건이다.</div>
+<table>
+<tr><th></th><th>직접 실행</th><th>import 됨</th></tr>
+<tr><td>__name__ 값</td><td>"__main__"</td><td>모듈 이름(예 "Chapter12_2_Stats")</td></tr>
+<tr><td>if __name__ == "__main__":</td><td>참 → main() 실행</td><td>거짓 → 실행 안 함</td></tr>
+<tr><td>파일 맨 위 코드(import, def, 변수)</td><td>실행됨</td><td><b>실행됨</b></td></tr>
+<tr><td>결과</td><td>프로그램으로 동작</td><td>함수 도구로만 사용</td></tr>
+</table>
+<pre><code>"""모듈 설명"""            # 모듈.__doc__ 으로 읽음
+
+import math                 # 필요한 import (맨 위)
+
+PI2 = 6.28                  # 모듈 상수 (관례상 대문자)
+
+def total(numbers):         # 다른 파일이 가져다 쓸 함수
+    return sum(numbers)
+
+def main():                 # 점검·실행 코드는 main() 안에
+    print(total([1, 2, 3]))
+
+if __name__ == "__main__":  # 직접 실행할 때만 main() 호출
+    main()</code></pre>
+<div class="box def"><div class="lbl">__name__ 을 안 쓰면</div>
+import는 모듈 파일 <b>전체를 실행</b>한다. 테스트 print를 맨 아래 그냥 두면 import만 해도 테스트 출력이 나온다.</div>
+<pre><code># stats.py (구분 없이 작성)
+def mean(nums):
+    return sum(nums) / len(nums)
+print("테스트:", mean([1, 2, 3]))
+
+# app.py
+import stats
+print("앱 시작")</code></pre>
+<pre class="out">테스트: 2.0
+앱 시작</pre>
+<table>
+<tr><th>실행</th><th>출력</th></tr>
+<tr><td><code>python Chapter12_2_Stats.py</code></td><td>합계: 594 / 평균: 84.86 / 중앙값: 88 / 짝수 개 중앙값: 2.5 / 분산: 84.69 / 표준편차: 9.2 / __name__ = __main__</td></tr>
+<tr><td><code>python Chapter12_2_StatsMain.py</code></td><td>모듈 이름: Chapter12_2_Stats / 평균: 82.2 / 중앙값: 85 / 표준편차: 9.43 / 최고 점수: 이영희 92 (모듈의 main()은 실행 안 됨)</td></tr>
+</table>
+<div class="box def"><div class="lbl">__all__ : 공개할 이름</div>
+<code>__all__ = ["hello"]</code>가 있으면 <code>from mymod import *</code>는 <b>그 목록의 이름만</b> 가져온다. __all__이 없으면 <b>밑줄(_)로 시작하지 않는</b> 모든 이름. <code>from mymod import other</code>처럼 이름을 직접 쓰면 __all__과 <b>상관없이</b> 가져올 수 있다. <code>_이름</code>은 "모듈 내부용"이라는 관례(강제 아님).</div>
+<table>
+<tr><th>__pycache__</th><th>설명</th></tr>
+<tr><td>.pyc 파일</td><td>모듈을 미리 번역해 둔 파일(다음 import를 빠르게)</td></tr>
+<tr><td>cpython-312</td><td>파이썬 3.12용이라는 뜻</td></tr>
+<tr><td>생성 시점</td><td>모듈이 <b>import될 때</b> 자동 (직접 실행한 파일은 생성 안 됨)</td></tr>
+<tr><td>지워도 되나</td><td>된다. 다음에 자동으로 다시 생성. 제출·공유 때 제외</td></tr>
+</table>
+<table>
+<tr><th>모듈을 고쳤는데 반영이 안 될 때</th><th>원인</th><th>해결</th></tr>
+<tr><td>다시 실행했는데 예전 결과</td><td>이미 import된 모듈은 다시 읽지 않음(sys.modules)</td><td>프로그램을 완전히 다시 시작</td></tr>
+<tr><td>IDLE 셸에서 반영 안 됨</td><td>셸이 켜져 있어 캐시에 남음</td><td>Restart Shell 또는 importlib.reload(모듈)</td></tr>
+<tr><td>다른 파일이 로드됨</td><td>같은 이름의 파일이 sys.path 앞쪽에 있음</td><td><code>모듈.__file__</code>로 확인</td></tr>
+</table>
+<div class="box def"><div class="lbl">순환 import</div>
+a.py가 <code>from b import fb</code>, b.py가 <code>from a import fa</code> → a를 읽는 중 b를 import → b가 아직 <code>def fa</code>에 도달하지 못한 a에서 fa를 요구 → <code>ImportError: cannot import name 'fa' from partially initialized module 'a' (most likely due to a circular import)</code>. 해결: 공통 함수를 <b>제3의 모듈</b>로 빼거나, 한쪽이 필요할 때(함수 안에서)만 import.</div>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+import될 때 if 블록 밖의 코드는 <b>전부 실행</b>된다(print도). 직접 실행 시 __name__은 파일 이름이 아니라 "__main__". __all__은 * 에만 영향을 준다.</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 35</span> <code>if __name__ == "__main__":</code> 아래의 코드는 언제 실행되는가?
+<ol class="ch" data-a="1"><li>그 파일을 직접 실행할 때만</li><li>다른 파일에서 import 될 때만</li><li>항상</li><li>실행되지 않음</li></ol></summary>
+<div class="sol"><p class="ans">답: ① 직접 실행할 때만</p><p>해설: 직접 실행하면 __name__이 "__main__"이라 참, import되면 모듈 이름이라 거짓.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 18</span> 아래 m.py를 (가) <code>python m.py</code>로 직접 실행했을 때와 (나) 다른 파일에서 <code>import m</code> 했을 때의 출력을 각각 쓰시오.
+<pre><code>print("A", __name__)
+def f():
+    print("B")
+if __name__ == "__main__":
+    f()</code></pre></summary>
+<div class="sol"><p class="ans">답: (가) <code>A __main__</code> 다음 줄 <code>B</code> / (나) <code>A m</code>만</p><p>해설: 첫 print는 if 밖이라 두 경우 모두 실행된다. import 시 __name__은 "m"이고 f()는 호출되지 않는다. (실행 확인)</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 36</span> stats.py와 app.py가 아래와 같을 때 <code>python app.py</code>의 출력은?
+<pre><code># stats.py
+def mean(nums):
+    return sum(nums) / len(nums)
+print("테스트:", mean([1, 2, 3]))
+
+# app.py
+import stats
+print("앱 시작")</code></pre>
+<ol class="ch" data-a="2"><li>앱 시작</li><li>테스트: 2.0 → 앱 시작</li><li>앱 시작 → 테스트: 2.0</li><li>테스트: 2 → 앱 시작</li></ol></summary>
+<div class="sol"><p class="ans">답: ② 테스트: 2.0 → 앱 시작</p><p>해설: import는 모듈 파일 전체를 실행하므로 테스트 출력이 먼저 나온다. / 는 항상 float라 2.0. 막으려면 테스트를 main()에 넣고 <code>if __name__ == "__main__":</code> 아래에서 호출.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 37</span> Chapter12_2_StatsMain.py에서 <code>import Chapter12_2_Stats as st</code> 후 <code>print(st.__name__)</code>의 출력은?
+<ol class="ch" data-a="4"><li>st</li><li>__main__</li><li>Chapter12_2_StatsMain</li><li>Chapter12_2_Stats</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ Chapter12_2_Stats</p><p>해설: 별칭은 내 파일에서 부르는 이름일 뿐, 모듈의 __name__은 원래 모듈 이름이다. import된 모듈이므로 __main__도 아니다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 9</span> 모듈을 import하면 <code>if __name__ == "__main__":</code> 블록뿐 아니라 파일 맨 위의 import, def, 변수 대입 코드도 실행되지 않는다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: import, def, 변수 대입 등 if 블록 밖의 코드는 import될 때도 실행된다(그래야 함수가 정의된다). 실행되지 않는 것은 if 블록 안쪽뿐.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 19</span> 빈칸을 채우시오. (직접 실행할 때만 main()을 호출)
+<pre><code>if __name__ == ________:
+    main()</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>"__main__"</code></p><p>해설: 문자열이므로 따옴표가 필요하다. 밑줄은 앞뒤 각 2개.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 38</span> nomall.py에 <code>__all__</code>이 없다. <code>from nomall import *</code>로 들어오는 이름은?
+<pre><code># nomall.py
+def pub(): pass
+def _priv(): pass
+X = 1</code></pre>
+<ol class="ch" data-a="3"><li>pub만</li><li>pub, _priv</li><li>pub, X</li><li>pub, _priv, X</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ pub, X</p><p>해설: __all__이 없으면 밑줄로 시작하지 않는 모든 이름(함수뿐 아니라 변수도)을 가져온다. _priv는 빠진다. (실행 확인)</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 10</span> mymod.py에 <code>__all__ = ["hello"]</code>가 있으면, 목록에 없는 other 함수는 <code>from mymod import other</code>로도 가져올 수 없다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: __all__은 <code>import *</code>에만 적용된다. 이름을 직접 쓰면 가져올 수 있다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 39</span> __pycache__ 폴더에 대한 설명으로 <b>옳지 않은</b> 것은?
+<ol class="ch" data-a="3"><li>모듈을 미리 번역해 둔 .pyc 파일이 들어 있다</li><li>모듈이 import될 때 자동으로 만들어진다</li><li>지우면 프로그램을 다시 실행할 수 없다</li><li>과제 제출·공유 때는 빼도 된다</li></ol></summary>
+<div class="sol"><p class="ans">답: ③</p><p>해설: 지워도 된다. 다음 import 때 자동으로 다시 만들어진다. 소스(.py)만 있으면 충분하다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 40</span> 같은 폴더에 a.py와 b.py가 있다. <code>import a</code>를 실행하면?
+<pre><code># a.py
+from b import fb
+def fa(): return 1
+
+# b.py
+from a import fa
+def fb(): return 2</code></pre>
+<ol class="ch" data-a="4"><li>정상 실행된다</li><li>RecursionError</li><li>ModuleNotFoundError</li><li>ImportError (circular import)</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ ImportError</p><p>해설: a를 읽는 중 b를 import → b가 a의 fa를 요구하지만 a는 아직 <code>def fa</code>에 도달하지 못했다 → <code>cannot import name 'fa' from partially initialized module 'a'</code>. 무한 반복은 일어나지 않는다(sys.modules에 이미 a가 등록되어 있으므로).</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 20</span> import한 모듈이 실제로 어느 경로의 파일에서 읽혔는지 확인하는 모듈 속성은? (<code>모듈.____</code>)</summary>
+<div class="sol"><p class="ans">답: <code>__file__</code></p><p>해설: random.py 같은 이름의 파일을 만들었다면 <code>random.__file__</code>이 내 파일을 가리킨다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 3</span> <code>if __name__ == "__main__":</code>가 필요한 이유를 2~3문장으로 설명하시오.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><p>import는 모듈 파일 전체를 실행하므로, 구분이 없으면 import할 때마다 점검·실행 코드가 함께 실행된다. 이 조건은 __name__이 "__main__"일 때, 즉 직접 실행할 때만 코드를 실행하게 하여 한 파일을 프로그램이자 모듈로 쓸 수 있게 한다.</p><ul><li>import 시 파일 전체 실행</li><li>직접 실행할 때만 참</li><li>프로그램과 모듈 겸용</li></ul></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 4</span> 숫자 리스트를 받아 (최댓값 − 최솟값)을 돌려주는 함수 <code>value_range(numbers)</code>를 util.py에 작성하고, 같은 폴더의 다른 파일에서 import 하여 [3, 9, 4]에 대해 호출·출력하는 코드를 쓰시오.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><pre><code># util.py
+def value_range(numbers):
+    return max(numbers) - min(numbers)
+
+# main.py
+import util
+print(util.value_range([3, 9, 4]))   # 6</code></pre><ul><li>두 파일을 같은 폴더에 둔다</li><li><code>import util</code>(확장자 없이) 후 <code>util.value_range(...)</code></li><li>print가 아니라 return으로 돌려준다(재사용)</li></ul></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 5</span> a.py와 b.py가 서로를 import 해서 <code>partially initialized module</code> 오류가 났다. 원인과 해결 방법 두 가지를 쓰시오.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><p>원인: a를 읽는 도중 b를 import하고, b가 다시 아직 정의가 끝나지 않은 a의 이름을 요구하는 순환 import다.</p><ul><li>해결1: 두 모듈이 공통으로 쓰는 함수를 제3의 모듈로 빼고 양쪽이 그 모듈을 import</li><li>해결2: 한쪽은 필요할 때(함수 안에서)만 import</li></ul></div></details>
+
+<h3 id="w12-pkg" data-star>12-10) 패키지와 __init__.py, 상대 import</h3>
+<div class="box def"><div class="lbl">패키지 = 폴더 + __init__.py</div>
+① 폴더를 만들고 모듈(.py)을 넣는다 ② 폴더에 <code>__init__.py</code>를 둔다(비어 있어도 됨) ③ <code>import geo.circle</code>처럼 점(.)으로 경로를 쓴다. 이름공간을 계층으로 나누어 많은 모듈을 정리한다.</div>
+<pre><code>Chapter12_3_Shapes.py        ← 사용하는 프로그램
+Chapter12_3_geo/             ← 패키지(폴더)
+├─ __init__.py               ← 패키지 초기화(__version__, 함수 올리기, __all__)
+├─ circle.py                 ← 원: circle_area, circle_perimeter, describe
+├─ rect.py                   ← 사각형: rect_area, rect_perimeter, describe
+└─ util.py                   ← 공통 도우미 fmt (소수 둘째 자리 문자열)</code></pre>
+<pre><code># Chapter12_3_geo/__init__.py
+"""도형 패키지..."""
+__version__ = "1.0"
+from .circle import circle_area      # 하위 모듈 함수를 패키지 바로 아래로 올림
+from .rect import rect_area
+__all__ = ["circle", "rect", "circle_area", "rect_area"]
+
+# util.py
+def fmt(value):
+    return f"{value:.2f}"            # 3.14159 → '3.14'
+
+# circle.py
+import math                          # 표준 모듈은 절대 import
+from .util import fmt                # 같은 패키지의 util → 상대 import
+def circle_area(radius):
+    return math.pi * radius ** 2</code></pre>
+<p><code>import 패키지</code>를 하면 <b>__init__.py가 한 번 실행</b>된다(모듈 import와 같은 규칙). geo 예제에서는 __init__.py가 circle → util → rect를 연쇄로 읽어서 import 직후 sys.modules에 Chapter12_3_geo, .circle, .rect, .util 네 개가 모두 등록된다. 그 뒤의 <code>import Chapter12_3_geo.circle</code>은 다시 실행하지 않는다.</p>
+<table>
+<tr><th>import 문</th><th>사용할 때</th><th>만들어지는 이름</th></tr>
+<tr><td><code>import Chapter12_3_geo</code></td><td><code>Chapter12_3_geo.__version__</code></td><td>Chapter12_3_geo</td></tr>
+<tr><td><code>import Chapter12_3_geo.circle</code></td><td><code>Chapter12_3_geo.circle.describe(3)</code></td><td>Chapter12_3_geo (circle 단독 이름은 없음)</td></tr>
+<tr><td><code>import Chapter12_3_geo.circle as c</code></td><td><code>c.describe(3)</code></td><td><b>c만</b> (Chapter12_3_geo는 없음)</td></tr>
+<tr><td><code>from Chapter12_3_geo import rect</code></td><td><code>rect.describe(4, 5)</code></td><td>rect</td></tr>
+<tr><td><code>from Chapter12_3_geo.circle import circle_perimeter as perimeter</code></td><td><code>perimeter(1)</code></td><td>perimeter</td></tr>
+</table>
+<pre class="out">패키지 버전 : 1.0
+원(반지름 3) 넓이 28.27, 둘레 18.85
+사각형(4x5) 넓이 20.00, 둘레 18.00
+원 둘레(별칭) : 6.2832
+__init__ 에서 올린 함수 : 6</pre>
+<table>
+<tr><th>종류</th><th>예 (Chapter12_3_geo/circle.py 안에서)</th><th>의미</th></tr>
+<tr><td>절대 import</td><td><code>from Chapter12_3_geo.util import fmt</code></td><td>맨 위(패키지 이름)부터 전체 경로</td></tr>
+<tr><td>상대 import</td><td><code>from .util import fmt</code></td><td><b>. = 현재 패키지</b>(같은 폴더)</td></tr>
+<tr><td>상대 import</td><td><code>from . import util</code></td><td>현재 패키지에서 util 모듈</td></tr>
+<tr><td>상대 import</td><td><code>from ..other import f</code></td><td><b>.. = 한 단계 위 패키지</b></td></tr>
+</table>
+<table>
+<tr><th>__init__.py 내용</th><th><code>import pk</code> 후 <code>pk.a</code></th></tr>
+<tr><td>비어 있음(a를 import하지 않음)</td><td>AttributeError: module 'pk' has no attribute 'a'</td></tr>
+<tr><td><code>from . import a</code>가 있음</td><td>사용 가능: pk.a.f()</td></tr>
+</table>
+<table>
+<tr><th></th><th>__init__.py 있음(일반 패키지)</th><th>없음(네임스페이스 패키지)</th></tr>
+<tr><td>import</td><td>가능</td><td>가능(파이썬 3.3 이상)</td></tr>
+<tr><td>import 때 실행할 코드, __version__·__all__</td><td>가능</td><td>불가능</td></tr>
+<tr><td>도구·편집기 인식</td><td>확실</td><td>일부 도구가 패키지로 인식 못함</td></tr>
+</table>
+<p>서브패키지: <code>stockkit/data/loader.py</code> → <code>import stockkit.data.loader</code>, <code>stockkit/analysis/average.py</code> → <code>from stockkit.analysis import average</code>. 폴더 구분자 / 대신 점.</p>
+<div class="box def"><div class="lbl">상대 import는 패키지 안에서만</div>
+<code>python Chapter12_3_geo/circle.py</code>처럼 직접 실행하면 그 파일을 패키지 일부로 보지 않아 <code>ImportError: attempted relative import with no known parent package</code>. 해결1: 바깥 프로그램(Chapter12_3_Shapes.py)에서 import. 해결2: 바깥 폴더에서 <code>python -m Chapter12_3_geo.circle</code>.</div>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+<code>import a.b as x</code>는 x만 만든다. <code>from 패키지 import *</code>는 __all__의 4개만(util 빠짐, 목록의 하위 모듈 이름은 import됨). 하위 모듈은 <code>import 패키지.모듈</code>로 직접 import하는 게 확실. 패키지 못 찾을 때 점검: 실행 폴더, __init__.py, 이름의 공백·하이픈·대소문자, 표준 모듈과 같은 이름, sys.path·__file__.</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 41</span> 폴더를 패키지로 만들기 위해 폴더 안에 두는 파일은?
+<ol class="ch" data-a="1"><li>__init__.py</li><li>setup.py</li><li>main.py</li><li>package.py</li></ol></summary>
+<div class="sol"><p class="ans">답: ① __init__.py</p><p>해설: 내용이 비어 있어도 된다. 이 과목에서는 항상 만든다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 42</span> 패키지 안의 모듈에서 <code>from .util import fmt</code>의 점(.)이 뜻하는 것은?
+<ol class="ch" data-a="1"><li>현재 패키지(같은 폴더)</li><li>한 단계 위 패키지</li><li>최상위 폴더</li><li>현재 파일</li></ol></summary>
+<div class="sol"><p class="ans">답: ① 현재 패키지</p><p>해설: 점 두 개(..)가 한 단계 위 패키지.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 43</span> 다음 중 <b>상대 import</b>는?
+<ol class="ch" data-a="3"><li><code>from Chapter12_3_geo.util import fmt</code></li><li><code>import math</code></li><li><code>from .util import fmt</code></li><li><code>import Chapter12_3_geo.circle</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ③ from .util import fmt</p><p>해설: 점으로 위치를 표시하는 것이 상대 import. ①④는 패키지 이름부터 쓰는 절대 import. 상대 import는 패키지 이름을 바꾸거나 옮겨도 고칠 필요가 없다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 44</span> 다음 코드의 실행 결과는? (fmt는 <code>f"{value:.2f}"</code>를 돌려준다)
+<pre><code>import Chapter12_3_geo.util as u
+print(u.fmt(3.14159))
+print(Chapter12_3_geo)</code></pre>
+<ol class="ch" data-a="4"><li>3.14159 출력 후 NameError</li><li>3.14 출력 후 &lt;module 'Chapter12_3_geo' ...&gt;</li><li>AttributeError</li><li>3.14 출력 후 NameError</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ 3.14 출력 후 NameError</p><p>해설: <code>import a.b as x</code>는 별칭 x(u)만 만든다. Chapter12_3_geo라는 이름은 없다. fmt는 소수 둘째 자리 문자열 '3.14'.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 21</span> (실습3) <code>perimeter(1)</code>처럼 쓰기 위해, Chapter12_3_geo 패키지의 circle 모듈에 있는 circle_perimeter 함수를 perimeter라는 별칭으로 가져오는 import 문을 쓰시오.</summary>
+<div class="sol"><p class="ans">답: <code>from Chapter12_3_geo.circle import circle_perimeter as perimeter</code></p><p>해설: from 패키지.모듈 import 함수 as 별칭. 결과 round(perimeter(1), 4) = 6.2832.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 22</span> (실습3) <code>rect.describe(4, 5)</code>처럼 모듈 이름 rect만으로 쓰기 위해 Chapter12_3_geo 패키지에서 rect 모듈을 가져오는 import 문을 쓰시오.</summary>
+<div class="sol"><p class="ans">답: <code>from Chapter12_3_geo import rect</code></p><p>해설: 이 경우 만들어지는 이름은 rect 하나. <code>import Chapter12_3_geo.rect</code>로 쓰면 전체 경로로 불러야 한다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 45</span> pk/__init__.py는 <b>비어 있고</b> pk/a.py에 함수 f가 있다. 다음 코드의 결과는?
+<pre><code>import pk
+print(pk.a.f())</code></pre>
+<ol class="ch" data-a="3"><li>f()의 반환값 출력</li><li>ModuleNotFoundError</li><li>AttributeError: module 'pk' has no attribute 'a'</li><li>ImportError</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ AttributeError</p><p>해설: import pk는 __init__.py만 실행한다. 비어 있으면 하위 모듈 a는 로드되지 않는다. <code>import pk.a</code>로 직접 import하거나 __init__.py에 <code>from . import a</code>를 둔다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 46</span> 패키지 폴더 밖에서 <code>python Chapter12_3_geo/circle.py</code>로 circle.py를 직접 실행하면? (circle.py 안에 <code>from .util import fmt</code>가 있다)
+<ol class="ch" data-a="2"><li>ModuleNotFoundError: No module named 'util'</li><li>ImportError: attempted relative import with no known parent package</li><li>정상 실행되지만 아무것도 출력하지 않는다</li><li>SyntaxError</li></ol></summary>
+<div class="sol"><p class="ans">답: ② ImportError</p><p>해설: 직접 실행한 파일은 패키지의 일부로 보지 않아 . 이 무엇인지 알 수 없다. 패키지 안의 모듈은 가져다 쓰는 부품이다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 47</span> __init__.py에 <code>__all__ = ["circle", "rect", "circle_area", "rect_area"]</code>가 있을 때, <code>from Chapter12_3_geo import *</code> 후 밑줄로 시작하지 않는 이름 목록은?
+<ol class="ch" data-a="2"><li>['circle', 'rect']</li><li>['circle', 'circle_area', 'rect', 'rect_area']</li><li>['circle', 'circle_area', 'rect', 'rect_area', 'util']</li><li>['circle_area', 'rect_area']</li></ol></summary>
+<div class="sol"><p class="ans">답: ②</p><p>해설: __all__의 4개만 들어온다. util은 목록에 없으니 안 들어온다. 목록에 하위 모듈 이름(circle, rect)을 적으면 그 모듈도 import된다. (실행 확인)</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 11</span> <code>import 패키지</code>를 하면 그 패키지 폴더의 __init__.py 코드가 실행된다.
+<ol class="ch ox" data-a="1"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: O</p><p>해설: 모듈 import와 같은 규칙으로 한 번 실행된다. 그래서 __version__을 정하거나 하위 모듈 함수를 올려 둘 수 있다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">OX 12</span> <code>import Chapter12_3_geo.circle</code>을 실행한 뒤에는 <code>circle.describe(3)</code>처럼 짧게 호출할 수 있다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: 만들어지는 이름은 Chapter12_3_geo뿐이라 <code>Chapter12_3_geo.circle.describe(3)</code>로 써야 한다. circle 단독은 NameError. 짧게 쓰려면 <code>from Chapter12_3_geo import circle</code>.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 23</span> 예제3에서 <code>print(rect.describe(4, 5))</code>의 출력을 쓰시오. (rect_area = 가로×세로, rect_perimeter = 2×(가로+세로), fmt는 소수 둘째 자리 문자열)</summary>
+<div class="sol"><p class="ans">답: <code>사각형(4x5) 넓이 20.00, 둘레 18.00</code></p><p>해설: 넓이 20, 둘레 18을 fmt가 '20.00', '18.00'으로 만든다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 24</span> stockkit 패키지 안 data 서브패키지의 loader.py(<code>stockkit/data/loader.py</code>)를 가져오는 import 문을 쓰시오.</summary>
+<div class="sol"><p class="ans">답: <code>import stockkit.data.loader</code></p><p>해설: 폴더 구분자 / 대신 점(.)을 쓴다. 각 폴더에 __init__.py가 있어야 한다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 6</span> (도전과제) Chapter12_3_geo 패키지에 <code>triangle.py</code>(밑변·높이로 넓이를 구하는 <code>triangle_area(base, height)</code>)를 추가하고, <code>Chapter12_3_geo.triangle_area(4, 3)</code>처럼 패키지 이름 바로 아래에서 쓸 수 있게 하려면 어느 파일에 무엇을 써야 하는지 코드로 쓰시오.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><pre><code># Chapter12_3_geo/triangle.py
+def triangle_area(base, height):
+    return base * height / 2
+
+# Chapter12_3_geo/__init__.py 에 추가
+from .triangle import triangle_area
+__all__ = ["circle", "rect", "triangle", "circle_area", "rect_area", "triangle_area"]</code></pre><ul><li>새 모듈 파일을 패키지 폴더에 만든다</li><li>__init__.py에서 상대 import(<code>from .triangle import ...</code>)로 올린다</li><li>(선택) __all__에 추가</li></ul></div></details>
+
+<h3 id="w12-pip">12-11) pip · PyPI · 가상환경</h3>
+<table>
+<tr><th>용어</th><th>설명</th></tr>
+<tr><td>PyPI</td><td>Python Package Index: 파이썬 패키지 공식 저장소(pypi.org)</td></tr>
+<tr><td>pip</td><td>PyPI에서 패키지를 내려받아 설치하는 도구(파이썬에 포함)</td></tr>
+<tr><td>설치 위치</td><td>site-packages → sys.path에 있으므로 바로 import 가능</td></tr>
+</table>
+<table>
+<tr><th>명령</th><th>하는 일</th></tr>
+<tr><td><code>pip install 패키지</code></td><td>설치</td></tr>
+<tr><td><code>pip install 패키지==1.2.3</code></td><td>특정 버전 설치</td></tr>
+<tr><td><code>pip install --upgrade 패키지</code></td><td>최신 버전으로 업그레이드</td></tr>
+<tr><td><code>pip uninstall 패키지</code></td><td>삭제</td></tr>
+<tr><td><code>pip list</code></td><td>설치된 패키지 목록</td></tr>
+<tr><td><code>pip show 패키지</code></td><td>버전, 설치 위치 등 상세 정보</td></tr>
+<tr><td><code>pip freeze</code></td><td>설치된 패키지를 이름==버전 형식으로 출력</td></tr>
+<tr><td><code>pip freeze &gt; requirements.txt</code></td><td>현재 설치 목록을 파일로 저장</td></tr>
+<tr><td><code>pip install -r requirements.txt</code></td><td>파일의 목록을 한꺼번에 설치</td></tr>
+</table>
+<p>pip는 <b>터미널 명령</b>이라 IDLE의 &gt;&gt;&gt;에 입력하면 SyntaxError. 안 될 때는 <code>python -m pip install 패키지</code>(윈도우 <code>py -m pip ...</code>). 설치 확인: <code>python -c "import numpy"</code>가 오류 없이 끝나면 됨.</p>
+<table>
+<tr><th>venv 단계</th><th>윈도우</th><th>맥 · 리눅스</th></tr>
+<tr><td>① 만들기</td><td><code>python -m venv venv</code></td><td><code>python3 -m venv venv</code></td></tr>
+<tr><td>② 활성화</td><td><code>venv\Scripts\activate</code></td><td><code>source venv/bin/activate</code></td></tr>
+<tr><td>③ 설치</td><td><code>pip install 패키지</code></td><td><code>pip install 패키지</code></td></tr>
+<tr><td>④ 끝내기</td><td><code>deactivate</code></td><td><code>deactivate</code></td></tr>
+</table>
+<p>가상환경 = 프로젝트마다 자기 site-packages. 버전이 달라도 서로 영향 없음, 문제가 생기면 폴더만 지우고 다시 생성. 활성화되면 프롬프트 앞에 (venv). 새 가상환경의 pip list에는 pip만. venv 폴더는 공유하지 않고 requirements.txt만 공유.</p>
+<table>
+<tr><th>상황</th><th>원인</th><th>대처</th></tr>
+<tr><td>설치됐다는데 import 안 됨</td><td>pip와 실행 파이썬이 다른 버전</td><td><code>python -m pip install</code></td></tr>
+<tr><td>'pip' is not recognized (윈도우)</td><td>PATH에 파이썬 미등록</td><td><code>py -m pip</code> 또는 설치 때 Add to PATH</td></tr>
+<tr><td>권한 오류(Permission denied)</td><td>시스템 폴더에 쓰기 불가</td><td><code>pip install --user</code> 또는 가상환경</td></tr>
+</table>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+freeze <b>&gt;</b>는 저장, install <b>-r</b>은 한꺼번에 설치. 활성화 명령은 윈도우 Scripts\activate, 맥·리눅스 source bin/activate. pip는 파이썬 코드 안이 아니라 터미널에서.</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 48</span> requirements.txt에 적힌 패키지들을 한꺼번에 설치하는 명령은?
+<ol class="ch" data-a="4"><li><code>pip freeze &gt; requirements.txt</code></li><li><code>pip show requirements.txt</code></li><li><code>pip list requirements.txt</code></li><li><code>pip install -r requirements.txt</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ④ pip install -r requirements.txt</p><p>해설: ①은 반대로 현재 설치 목록을 파일로 저장하는 명령이다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">OX 13</span> IDLE의 <code>&gt;&gt;&gt;</code> 프롬프트에 <code>pip install numpy</code>를 입력하면 numpy가 설치된다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: pip는 터미널(명령 프롬프트) 명령이다. 파이썬 셸에 입력하면 SyntaxError.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 25</span> pip가 패키지를 내려받는, 외부 라이브러리 공식 저장소의 이름(영문 약어)은?</summary>
+<div class="sol"><p class="ans">답: <code>PyPI</code></p><p>해설: Python Package Index (pypi.org).</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 26</span> 프로젝트마다 독립된 파이썬 환경을 만드는 표준 모듈의 이름은? (<code>python -m ____ 폴더이름</code>)</summary>
+<div class="sol"><p class="ans">답: <code>venv</code></p><p>해설: <code>python -m venv venv</code>로 만들고 activate로 활성화, deactivate로 끝낸다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 49</span> <code>pip install requests</code>는 성공했다고 나오는데 프로그램에서 <code>import requests</code>가 ModuleNotFoundError를 낸다. 가장 알맞은 대처는?
+<ol class="ch" data-a="1"><li><code>python -m pip install requests</code>로 실행하는 파이썬에 설치한다</li><li>프로그램 파일 이름을 requests.py로 바꾼다</li><li><code>pip freeze &gt; requirements.txt</code>를 실행한다</li><li>import 문을 <code>import requests.py</code>로 고친다</li></ol></summary>
+<div class="sol"><p class="ans">답: ①</p><p>해설: pip와 실행하는 파이썬이 서로 다른 버전이면 생기는 일이다. ②는 오히려 외부 모듈을 가리고, ④는 ModuleNotFoundError.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 50</span> 윈도우에서 현재 폴더에 만든 가상환경 venv를 <b>활성화</b>하는 명령은?
+<ol class="ch" data-a="2"><li><code>source venv/bin/activate</code></li><li><code>venv\Scripts\activate</code></li><li><code>python -m venv venv</code></li><li><code>deactivate</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ② venv\Scripts\activate</p><p>해설: ①은 맥·리눅스 활성화, ③은 만들기, ④는 끝내기.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 7</span> 주식 분석처럼 외부 라이브러리를 여러 개 쓰는 프로젝트에서 가상환경을 쓰는 이유를 쓰고, 다른 사람에게 같은 환경을 전달하는 방법을 명령어로 쓰시오.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><p>가상환경이 없으면 모든 프로젝트가 하나의 site-packages를 공유해 프로젝트마다 필요한 버전이 충돌한다. 가상환경은 프로젝트마다 독립된 site-packages를 두어 서로 영향을 주지 않고, 문제가 생기면 폴더만 지우고 다시 만들면 된다.</p><pre><code>pip freeze &gt; requirements.txt      # 보내는 쪽
+pip install -r requirements.txt    # 받는 쪽 (가상환경 활성화 후)</code></pre><ul><li>버전 충돌 방지 / 독립된 site-packages</li><li>venv 폴더가 아니라 requirements.txt를 공유</li></ul></div></details>
+
+<h3 id="w12-ex">12-12) 예제 종합: 표준 모듈 · 통계 모듈 · 주가 분석 모듈</h3>
+<pre><code># 예제1 Chapter12_1_StdModules.py (import math, random, datetime, os.path)
+def circle_info(radius):
+    perimeter = 2 * math.pi * radius
+    area = math.pi * radius ** 2
+    return round(perimeter, 2), round(area, 2)      # 튜플로 두 값 반환
+
+def file_info(path):
+    name = os.path.basename(path)
+    ext = os.path.splitext(name)[1]
+    return name, ext                                # ('report.txt', '.txt')</code></pre>
+<pre class="out">반지름 5 : (31.42, 78.54)
+로또 : 6 개, 정렬됨 = True , 중복 없음 = True
+크리스마스까지 : 58 일
+2026-10-28 요일 : 수
+파일 정보 : ('report.txt', '.txt')
+sqrt(144) = 12.0 , floor(3.7) = 3 , ceil(3.2) = 4</pre>
+<p>날짜를 <code>date.today()</code>로 쓰면 실행하는 날마다 결과가 달라 검증이 어려워서 today를 <b>인자로 받게</b> 설계했다.</p>
+<pre><code># 예제2 Chapter12_2_Stats.py (import math)
+def total(numbers):
+    return sum(numbers)
+
+def mean(numbers):
+    return total(numbers) / len(numbers)            # 같은 모듈 함수는 이름만으로 호출
+
+def median(numbers):
+    ordered = sorted(numbers)                       # 원본을 바꾸지 않도록 정렬본
+    mid = len(ordered) // 2
+    if len(ordered) % 2 == 1:
+        return ordered[mid]                         # 홀수 개: 가운데
+    return (ordered[mid - 1] + ordered[mid]) / 2    # 짝수 개: 가운데 두 값의 평균
+
+def variance(numbers):
+    m = mean(numbers)
+    return sum((x - m) ** 2 for x in numbers) / len(numbers)   # 모분산
+
+def stdev(numbers):
+    return math.sqrt(variance(numbers))             # 호출 흐름 stdev → variance → mean → total</code></pre>
+<pre><code># Chapter12_2_StatsMain.py
+import Chapter12_2_Stats as st
+from Chapter12_2_Stats import mean, median
+
+scores = {"김철수": 85, "이영희": 92, "박민수": 78, "최지우": 90, "정하늘": 66}
+values = list(scores.values())          # [85, 92, 78, 90, 66]
+print("평균 :", mean(values))            # 82.2  (from으로 가져와 접두어 없음)
+print("중앙값 :", median(values))        # 85
+print("표준편차 :", round(st.stdev(values), 2))   # 9.43 (stdev는 st. 필요)
+best = max(scores, key=scores.get)      # '이영희'</code></pre>
+<pre><code># 예제4 Chapter12_4_StockUtil.py
+def daily_returns(prices):
+    result = []
+    for i in range(1, len(prices)):                 # 0번째에는 '어제'가 없다
+        change = (prices[i] - prices[i - 1]) / prices[i - 1] * 100
+        result.append(round(change, 2))
+    return result                                   # 길이 = 개수 - 1
+
+def moving_average(prices, window):
+    result = []
+    for start in range(len(prices) - window + 1):   # 10개, 기간 3 → range(8)
+        part = prices[start:start + window]
+        result.append(round(sum(part) / window, 2))
+    return result                                   # 길이 = 개수 - window + 1
+
+def max_drawdown(prices):
+    peak = prices[0]                                # 지금까지의 최고가
+    worst = 0.0                                     # 가장 나쁜 낙폭(0 이하)
+    for price in prices:
+        peak = max(peak, price)
+        drop = (price - peak) / peak * 100
+        if drop &lt; worst:
+            worst = drop
+    return round(worst, 2)
+
+def report(name, prices, date):
+    first, last = prices[0], prices[-1]
+    total_rate = round((last - first) / first * 100, 2)
+    return f"[{date.isoformat()}] {name} 시작 {first} → 종료 {last} ({total_rate:+}%), 최고 {max(prices)}, 최저 {min(prices)}"</code></pre>
+<pre class="out">[2026-10-28] 테스트종목 시작 100 → 종료 113 (+13.0%), 최고 115, 최저 100
+일별 수익률 : [2.0, -0.98, 3.96, 4.76, -1.82, -0.93, 4.67, 2.68, -1.74]
+3일 이동평균 : [101.0, 102.67, 105.33, 107.67, 108.33, 109.0, 111.33, 113.33]
+최대 낙폭 : -2.73 %
+하락 예시 : -33.33 %</pre>
+<table>
+<tr><th>price</th><th>peak</th><th>drop(%)</th><th>worst</th></tr>
+<tr><td>100</td><td>100</td><td>0.0</td><td>0.0</td></tr>
+<tr><td>120</td><td>120</td><td>0.0</td><td>0.0</td></tr>
+<tr><td>90</td><td>120</td><td>-25.0</td><td>-25.0</td></tr>
+<tr><td>110</td><td>120</td><td>-8.33</td><td>-25.0</td></tr>
+<tr><td>80</td><td>120</td><td>-33.33</td><td>-33.33</td></tr>
+</table>
+<table>
+<tr><th>자주 하는 실수</th><th>증상</th><th>해결</th></tr>
+<tr><td><code>for i in range(len(prices))</code> (0부터)</td><td>prices[-1](맨 끝)과 비교 → 잘못된 값, 오류 없음</td><td><code>range(1, len(prices))</code></td></tr>
+<tr><td><code>range(len(prices) - window)</code></td><td>마지막 구간이 빠져 길이가 1 짧음</td><td><code>... - window + 1</code></td></tr>
+<tr><td>worst를 prices[0] 같은 큰 값으로 시작</td><td>슬라이드: drop &lt; worst가 한 번도 참이 아님 <span class="fix">(실제로는 첫 반복에서 drop 0.0 &lt; 100이 참이라 worst가 0.0이 되어 결과는 같다. 0.0으로 시작하는 게 의도에 맞는 것은 맞다)</span></td><td>0.0으로 시작</td></tr>
+<tr><td>가격이 0인 데이터 / mean([])</td><td>ZeroDivisionError</td><td>0·빈 리스트 처리 추가</td></tr>
+<tr><td>모듈과 사용 파일이 다른 폴더</td><td>ModuleNotFoundError</td><td>같은 폴더에 둔다</td></tr>
+</table>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+실습 빈칸: circle_info(math.pi, round), make_lotto(sample, sorted), days_until(date, 뺄셈, .days), mean/median/variance, 실습3 import 문 4줄, daily_returns/moving_average/max_drawdown. <code>{값:+}</code>는 양수에도 부호(+13.0). StockUtil을 import만 하면 아무것도 출력되지 않는다.</div>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 27</span> (실습2) mean 함수의 빈칸을 채우시오. (같은 모듈의 total 함수를 사용)
+<pre><code>def mean(numbers):
+    return ____________________</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>total(numbers) / len(numbers)</code></p><p>해설: 같은 모듈 안의 함수는 모듈 이름 없이 그냥 호출한다. / 는 항상 float. 검증: 평균 84.86.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 51</span> 예제2의 median 함수로 <code>median([4, 1, 3, 2])</code>를 호출한 결과는?
+<ol class="ch" data-a="3"><li>3</li><li>2</li><li>2.5</li><li>3.5</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ 2.5</p><p>해설: 정렬 [1, 2, 3, 4], 짝수 개이므로 mid = 2, (ordered[1] + ordered[2]) / 2 = (2 + 3) / 2 = 2.5. 정렬 없이 가운데를 고르면 오답.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 28</span> (실습2) median 함수에서 개수가 짝수일 때의 빈칸을 채우시오.
+<pre><code>    ordered = sorted(numbers)
+    mid = len(ordered) // 2
+    if len(ordered) % 2 == 1:
+        return ordered[mid]
+    return (ordered[________] + ordered[mid]) / 2</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>mid - 1</code></p><p>해설: 4개이면 mid = 2, 가운데 두 값은 인덱스 1과 2.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 52</span> Chapter12_2_StatsMain.py의 import가 아래와 같을 때, <code>print(round(stdev(values), 2))</code>로 바꿔 실행하면?
+<pre><code>import Chapter12_2_Stats as st
+from Chapter12_2_Stats import mean, median</code></pre>
+<ol class="ch" data-a="1"><li>NameError</li><li>9.43</li><li>AttributeError</li><li>ImportError</li></ol></summary>
+<div class="sol"><p class="ans">답: ① NameError</p><p>해설: from으로는 mean, median만 가져왔으므로 stdev라는 이름이 없다. <code>st.stdev(values)</code>로 써야 9.43.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 8</span> (실습2) 모분산 함수 <code>variance(numbers)</code>를 작성하시오. 같은 모듈의 mean을 사용하고, (값 − 평균)²의 평균을 돌려준다.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><pre><code>def variance(numbers):
+    m = mean(numbers)
+    return sum((x - m) ** 2 for x in numbers) / len(numbers)</code></pre><ul><li>평균을 먼저 한 번 구한다</li><li>편차 제곱의 합 / 개수 (n으로 나눔, 모분산)</li><li>검증: [85, 92, 78, 90, 66, 88, 95] → 84.69(반올림)</li></ul></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 29</span> 예제4의 daily_returns로 <code>daily_returns([200, 210, 189])</code>를 호출한 결과를 쓰시오.</summary>
+<div class="sol"><p class="ans">답: <code>[5.0, -10.0]</code></p><p>해설: (210 − 200) / 200 × 100 = 5.0, (189 − 210) / 210 × 100 = -10.0. 결과 길이는 가격 개수 − 1.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 53</span> <code>moving_average([1, 2, 3, 4, 5], 2)</code>의 결과는?
+<ol class="ch" data-a="2"><li>[1.5, 2.5, 3.5]</li><li>[1.5, 2.5, 3.5, 4.5]</li><li>[3, 5, 7, 9]</li><li>[2.0, 3.0, 4.0]</li></ol></summary>
+<div class="sol"><p class="ans">답: ② [1.5, 2.5, 3.5, 4.5]</p><p>해설: 길이 = 5 − 2 + 1 = 4. ①은 <code>range(len(prices) - window)</code>로 잘못 써서 마지막 구간이 빠진 결과, ③은 합만 구한 것.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 54</span> <code>max_drawdown([50, 40, 60, 30])</code>의 결과는?
+<ol class="ch" data-a="1"><li>-50.0</li><li>-20.0</li><li>-40.0</li><li>-25.0</li></ol></summary>
+<div class="sol"><p class="ans">답: ① -50.0</p><p>해설: 50→40에서 -20.0, peak가 60으로 갱신된 뒤 30에서 (30 − 60) / 60 × 100 = -50.0이 가장 나쁘다. 첫 가격 기준 -40.0은 오답 함정.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 30</span> (실습4) moving_average의 반복 범위 빈칸을 채우시오.
+<pre><code>for start in range(________________):
+    part = prices[start:start + window]</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>len(prices) - window + 1</code></p><p>해설: 시작 위치는 0 ~ (전체 − 기간). +1을 빼먹으면 마지막 구간이 빠진다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 55</span> daily_returns를 실수로 아래처럼 0부터 반복하게 썼다. <code>prices = [100, 110, 99]</code>일 때 결과는?
+<pre><code>for i in range(len(prices)):
+    change = (prices[i] - prices[i - 1]) / prices[i - 1] * 100
+    result.append(round(change, 2))</code></pre>
+<ol class="ch" data-a="4"><li>[10.0, -10.0]</li><li>IndexError</li><li>ZeroDivisionError</li><li>[1.01, 10.0, -10.0]</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ [1.01, 10.0, -10.0]</p><p>해설: i = 0일 때 prices[-1](맨 끝 99)과 비교해 (100 − 99) / 99 × 100 = 1.01이 섞인다. 음수 인덱스는 오류가 아니라서 조용히 틀린 값이 나온다. (실행 확인)</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 31</span> 다음 코드의 출력 결과를 쓰시오. (report 함수의 <code>{total_rate:+}</code> 서식)
+<pre><code>print(f"({13.0:+}%)", f"({-5.0:+}%)")</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>(+13.0%) (-5.0%)</code></p><p>해설: + 서식은 양수에도 부호를 붙인다. 음수는 원래대로 -.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 14</span> 다른 파일에서 <code>import Chapter12_4_StockUtil as su</code>만 하면 main()의 5줄 결과가 출력된다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: main()은 <code>if __name__ == "__main__":</code> 아래에서만 호출된다. import하면 출력 없이 su.moving_average 같은 함수만 쓸 수 있다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 32</span> 예제1의 circle_info로 <code>circle_info(2)</code>를 호출한 결과를 쓰시오.</summary>
+<div class="sol"><p class="ans">답: <code>(12.57, 12.57)</code></p><p>해설: 둘레 2π×2 = 12.566..., 넓이 π×2² = 12.566... 둘 다 round(…, 2) → 12.57. return에 쉼표로 두 값을 쓰면 튜플.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 9</span> (실습4) 최대 낙폭 함수 <code>max_drawdown(prices)</code>를 작성하시오. 지금까지의 최고가(peak) 대비 가장 크게 하락한 비율(%)을 소수 둘째 자리로 돌려준다.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><pre><code>def max_drawdown(prices):
+    peak = prices[0]
+    worst = 0.0
+    for price in prices:
+        peak = max(peak, price)
+        drop = (price - peak) / peak * 100
+        if drop &lt; worst:
+            worst = drop
+    return round(worst, 2)</code></pre><ul><li>peak는 prices[0], worst는 0.0으로 시작</li><li>가격마다 peak 갱신 후 낙폭 계산</li><li>더 작으면 worst 갱신, round(worst, 2) 반환 ([100, 120, 90, 110, 80] → -33.33)</li></ul></div></details>
+</section>

@@ -1,0 +1,1280 @@
+<section class="week" id="w10">
+<h2>10장 · GUI 프로그래밍(1): tkinter 기본 위젯</h2>
+<p>이벤트 기반 흐름(<b>mainloop</b>와 <b>콜백</b>), 5단계 틀(Tk → 창 설정 → 위젯 → 배치 → mainloop), <b>Label · Button · Entry</b>의 옵션과 메소드, <b>command=함수 (괄호 없음)</b>, <b>pack() 은 None 을 돌려준다</b>, Entry.get() 은 <b>문자열</b>, StringVar 등 tkinter 변수, 배치관리자 <b>pack · grid · place</b>와 <b>혼용 금지(TclError)</b>, Frame/LabelFrame, <b>Checkbutton(독립, BooleanVar) vs Radiobutton(변수 공유, value 구분)</b>, 클래스로 만드는 GUI(self, makeXXX, __init__ 순서)가 핵심이다. 예제 1~4(클릭 카운터, 인사, 계산기, 카페 주문)의 실행 추적과 실습 빈칸은 그대로 시험에 나오기 좋다.</p>
+
+<h3 id="w10-gui">10-1) GUI와 tkinter, 이벤트 기반 프로그래밍</h3>
+<table>
+<tr><th></th><th>CUI (Character User Interface)</th><th>GUI (Graphic User Interface)</th></tr>
+<tr><td>입출력</td><td>글자만: <code>input()</code>, <code>print()</code></td><td>창·버튼·입력칸 등 위젯</td></tr>
+<tr><td>흐름을 정하는 것</td><td><b>프로그램</b>이 정한 순서</td><td><b>사용자의 동작(이벤트)</b>이 순서를 정함</td></tr>
+<tr><td>입력 시점</td><td>프로그램이 물어볼 때만</td><td>사용자가 원하는 순서로 클릭·입력</td></tr>
+</table>
+<table>
+<tr><th>용어 5가지</th><th>뜻</th><th>예</th></tr>
+<tr><td>창(window)</td><td>프로그램의 화면 틀</td><td><code>root = tk.Tk()</code></td></tr>
+<tr><td>위젯(widget)</td><td>창 안의 부품(글자, 버튼, 입력칸)</td><td><code>tk.Label</code>, <code>tk.Button</code></td></tr>
+<tr><td>배치(layout)</td><td>위젯을 창의 어디에 놓을지 정하는 일</td><td><code>pack()</code>, <code>grid()</code></td></tr>
+<tr><td>이벤트(event)</td><td>사용자의 동작(클릭, 키 입력)</td><td>버튼 클릭</td></tr>
+<tr><td>콜백(callback)</td><td>이벤트가 오면 <b>tkinter 가 대신 호출</b>하는 함수</td><td><code>command=hello</code></td></tr>
+</table>
+<div class="box def"><div class="lbl">tkinter</div>
+파이썬 <b>표준 라이브러리</b>(별도 설치 없이 <code>import tkinter</code>). <b>Tcl/Tk</b> GUI 도구 모음을 파이썬에서 쓰도록 연결한 모듈. Windows·macOS·Linux 모두 동작. 관례: <code>import tkinter as tk</code> 후 <code>tk.Label(...)</code>. 다른 GUI 라이브러리: PyQt, Kivy.<br>
+계층: 내 프로그램(.py) → tkinter 모듈 → Tcl/Tk 라이브러리 → 운영체제 창 시스템.<br>
+설치 확인: 터미널 <code>python -m tkinter</code>(테스트 창), <code>print(tkinter.TkVersion)</code> → 보통 <code>8.6</code>. 없으면 <code>ModuleNotFoundError: No module named 'tkinter'</code> → Ubuntu: <code>sudo apt install python3-tk</code>.</div>
+<p>이벤트 흐름: 사용자 동작(클릭·키) → 이벤트 발생(tkinter 감지) → <b>mainloop</b>가 전달 → 콜백 실행 → 화면 갱신 → 다시 다음 이벤트 대기.</p>
+<pre><code># mainloop 의 의사코드(개념 설명용)
+while 창이 열려 있다:
+    event = 다음 이벤트를 기다린다()
+    if event 에 연결된 함수가 있다:
+        그 함수를 호출한다()      # 콜백 실행
+    화면을 다시 그린다()</code></pre>
+<ul><li>이벤트가 없으면 기다린다(멈춘 게 아니라 <b>대기 중</b>).</li><li>이벤트가 오면 <code>command=</code>로 등록한 함수를 호출한다.</li><li>창을 닫으면 반복이 끝나고 <code>mainloop()</code>가 <b>반환</b>된다.</li></ul>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+<code>command=hello</code>는 "클릭되면 hello를 불러 달라"는 <b>등록</b>이지, 지금 실행하는 것이 아니다.<br>
+콜백이 실행되는 동안에는 mainloop 반복이 <b>멈춘다</b> → 콜백은 짧게. 콜백 안에서 <code>time.sleep(5)</code>를 하면 5초 동안 클릭·창 이동이 무반응, '응답 없음' 표시 가능. 오래 걸리는 작업은 이후 단원의 <code>after()</code>로 나눈다.</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 1</span> 이벤트가 발생했을 때 프로그래머가 직접 부르지 않고 tkinter 가 대신 호출해 주는 함수를 무엇이라 하는가?
+<ol class="ch" data-a="3"><li>생성자</li><li>위젯</li><li>콜백</li><li>배치관리자</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ 콜백</p><p>해설: <code>command=hello</code>로 등록한 hello 가 콜백이다. 생성자는 <code>__init__</code>, 위젯은 화면 부품, 배치관리자는 pack/grid/place.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">OX 1</span> GUI 프로그램에서는 CUI 와 마찬가지로 프로그램이 정한 순서대로만 입력을 받는다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: GUI 는 <b>사용자의 동작(이벤트)</b>이 순서를 정한다. 프로그램이 순서를 정하는 것은 CUI.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 2</span> tkinter 에 대한 설명으로 옳지 <b>않은</b> 것은?
+<ol class="ch" data-a="2"><li>Tcl/Tk GUI 도구 모음을 파이썬에서 쓰도록 연결한 모듈이다.</li><li>표준 라이브러리가 아니므로 pip 로 따로 설치해야 한다.</li><li>Windows, macOS, Linux 에서 모두 동작한다.</li><li>관례적으로 <code>import tkinter as tk</code> 로 가져온다.</li></ol></summary>
+<div class="sol"><p class="ans">답: ② 표준 라이브러리가 아니므로 pip 로 따로 설치해야 한다.</p><p>해설: tkinter 는 <b>표준 라이브러리</b>라 별도 설치 없이 import 한다(Windows·macOS 정식 설치본에 포함). Ubuntu 등에서 빠져 있으면 <code>sudo apt install python3-tk</code>.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 3</span> 버튼의 콜백이 다음과 같을 때, 버튼을 누른 직후 5초 동안 일어나는 일로 옳은 것은?
+<pre><code>import time
+def onclick():
+    time.sleep(5)</code></pre>
+<ol class="ch" data-a="4"><li>콜백은 별도로 실행되므로 그동안에도 다른 버튼 클릭이 바로 처리된다.</li><li>창이 즉시 닫힌다.</li><li>mainloop 가 끝나고 mainloop() 아래 코드가 실행된다.</li><li>mainloop 반복이 멈춰 클릭·창 이동에 반응하지 않고 '응답 없음'이 표시될 수 있다.</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ mainloop 반복이 멈춰 클릭·창 이동에 반응하지 않고 '응답 없음'이 표시될 수 있다.</p><p>해설: 콜백이 실행되는 동안 이벤트 루프는 멈춘다. 콜백은 짧게 끝나야 하고, 긴 작업은 after() 로 나눈다(이후 단원). 창이 닫히거나 mainloop 가 끝나는 것은 아니다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 1</span> tkinter 가 설치되어 있는지 확인하기 위해 파이썬에서 <code>import tkinter</code> 후 <code>print(tkinter.TkVersion)</code> 을 실행하면 보통 출력되는 값은?</summary>
+<div class="sol"><p class="ans">답: <code>8.6</code></p><p>해설: 터미널에서 <code>python -m tkinter</code> 로 테스트 창을 띄워 확인할 수도 있다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 2</span> mainloop() 는 이벤트가 없으면 프로그램을 종료하고, 창을 닫으면 다시 이벤트를 기다린다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: 반대다. 이벤트가 없으면 <b>기다리고</b>(대기 중), 창을 닫으면 반복이 끝나 mainloop() 가 <b>반환</b>된다.</p></div></details>
+
+<h3 id="w10-window">10-2) 5단계 틀과 창 만들기 (Tk, mainloop, 창 설정)</h3>
+<pre><code>import tkinter as tk                 # 1. 모듈 가져오기
+root = tk.Tk()                       # 2. 창 만들기 (가장 바깥 부모 root)
+root.title("제목")                   # 2. 창 설정
+label = tk.Label(root, text="Hi")    # 3. 위젯 만들기 (첫 인자 = 부모, 아직 안 보임)
+label.pack()                         # 4. 배치하기 (이걸 해야 화면에 나타남)
+root.mainloop()                      # 5. 이벤트 루프 (반드시 마지막)</code></pre>
+<table>
+<tr><th>창 설정 메소드</th><th>하는 일</th><th>예</th></tr>
+<tr><td><code>title()</code></td><td>제목 표시줄 글자</td><td><code>root.title("나의 첫 창")</code></td></tr>
+<tr><td><code>geometry()</code></td><td>크기와 위치</td><td><code>root.geometry("300x150")</code></td></tr>
+<tr><td><code>resizable()</code></td><td>크기 조절 허용 (가로, 세로)</td><td><code>root.resizable(False, False)</code> (생략 시 기본은 허용)</td></tr>
+<tr><td><code>config()</code></td><td>배경색 등 옵션 변경</td><td><code>root.config(bg="white")</code></td></tr>
+<tr><td><code>destroy()</code></td><td>창 닫기</td><td><code>root.destroy()</code></td></tr>
+</table>
+<div class="box def"><div class="lbl">geometry 문자열</div>
+<code>"300x150+100+50"</code> = 너비 300 픽셀 <b>x</b> 높이 150, 화면 왼쪽에서 100, 위에서 50 떨어진 위치. 연결 글자는 반드시 <b>소문자 x</b> (<code>*</code>, <code>×</code>, 대문자 X 는 <code>TclError: bad geometry specifier</code>). 위치를 생략한 <code>"300x150"</code>이 가장 흔하다. geometry 를 생략하면 창은 <b>내용물에 맞는 최소 크기</b>가 된다. 화면 크기는 <code>root.winfo_screenwidth()</code>, <code>root.winfo_screenheight()</code>.</div>
+<pre><code>import tkinter as tk
+root = tk.Tk()
+print("1. 창 만들기")
+root.mainloop()       # 창 닫을 때까지 대기
+print("2. 창이 닫혔다")</code></pre>
+<pre class="out">1. 창 만들기          (창이 열려 있는 동안 대기)
+2. 창이 닫혔다        (창을 닫은 뒤 출력)</pre>
+<table>
+<tr><th>닫는 방법</th><th>하는 일</th><th>비고</th></tr>
+<tr><td>창의 X 버튼</td><td>창을 닫고 mainloop() 가 끝난다</td><td>사용자가 직접</td></tr>
+<tr><td><code>root.destroy()</code></td><td><b>창과 모든 위젯</b>을 없앤다. mainloop() 도 끝난다</td><td>종료 버튼에 많이 사용</td></tr>
+<tr><td><code>root.quit()</code></td><td><b>mainloop() 만</b> 멈춘다. 창 객체는 남아 있다</td><td>특수한 경우</td></tr>
+</table>
+<pre><code>button = tk.Button(root, text="종료", command=root.destroy)   # 괄호 없음 = 등록</code></pre>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+mainloop() 가 없으면 창이 떴다가 바로 사라진다. mainloop() <b>아래</b>의 코드는 창을 닫은 뒤에 실행되므로 위젯은 반드시 mainloop() <b>위</b>에서 만든다. mainloop() 에서 멈춘 것처럼 보이는 것은 정상(이벤트 대기).<br>
+destroy 이후 그 창의 위젯에 접근하면 <code>TclError: ... application has been destroyed</code>.</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 4</span> tkinter 창을 화면에 띄우고 사용자의 이벤트를 계속 기다리게 하는 메소드는?
+<ol class="ch" data-a="3"><li><code>Tk()</code></li><li><code>pack()</code></li><li><code>mainloop()</code></li><li><code>destroy()</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ③ <code>mainloop()</code></p><p>해설: Tk() 는 창 객체 생성, pack() 은 배치, destroy() 는 창 닫기.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 5</span> 다음 프로그램을 실행하고 <b>창을 닫기 전까지</b> 콘솔에 보이는 출력은?
+<pre><code>import tkinter as tk
+root = tk.Tk()
+print("A")
+root.mainloop()
+print("B")</code></pre>
+<ol class="ch" data-a="1"><li>A</li><li>A, B</li><li>B</li><li>아무것도 출력되지 않는다</li></ol></summary>
+<div class="sol"><p class="ans">답: ① A</p><p>해설: mainloop() 는 창이 닫힐 때까지 반환되지 않는다. B 는 창을 닫은 뒤에 출력된다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 6</span> <code>root.geometry("300x200")</code> 의 의미로 옳은 것은?
+<ol class="ch" data-a="2"><li>가로 200, 세로 300</li><li>가로 300, 세로 200</li><li>x 좌표 300, y 좌표 200 위치</li><li>최대 크기 300, 최소 크기 200</li></ol></summary>
+<div class="sol"><p class="ans">답: ② 가로 300, 세로 200</p><p>해설: "가로x세로" 형식. 위치는 <code>"300x200+100+50"</code>처럼 뒤에 +x+y 로 붙인다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 7</span> <code>root.geometry("320x160+100+50")</code> 에서 <code>+50</code> 이 뜻하는 것은?
+<ol class="ch" data-a="4"><li>창의 높이</li><li>창 테두리 두께</li><li>화면 왼쪽에서 떨어진 거리</li><li>화면 위쪽에서 떨어진 거리</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ 화면 위쪽에서 떨어진 거리</p><p>해설: 320 너비, 160 높이, +100 은 왼쪽에서, +50 은 위에서 떨어진 위치(픽셀).</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 8</span> 다음 코드를 실행하면?
+<pre><code>root = tk.Tk()
+root.geometry("300*150")</code></pre>
+<ol class="ch" data-a="3"><li>300x150 창이 만들어진다</li><li>300x300 창이 만들어진다</li><li><code>TclError: bad geometry specifier</code> 오류</li><li>geometry 가 무시되고 기본 크기 창이 열린다</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ <code>TclError: bad geometry specifier</code> 오류</p><p>해설: 너비와 높이를 잇는 글자는 반드시 <b>소문자 x</b>. <code>*</code>, <code>×</code>, 대문자 <code>X</code> 모두 오류(실행 확인).</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 2</span> 사용자가 창의 가로·세로 크기를 모두 바꾸지 못하게 하는 코드를 완성하시오. <code>root.__________(False, False)</code></summary>
+<div class="sol"><p class="ans">답: <code>resizable</code></p><p>해설: 인자 순서는 (가로, 세로). 생략하면 기본은 크기 조절 허용.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 3</span> <code>root.quit()</code> 은 창과 그 안의 모든 위젯을 없애고, <code>root.destroy()</code> 는 mainloop() 만 멈춘다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: 반대다. <b>destroy()</b> 가 창과 모든 위젯을 없애고(mainloop 도 끝남), <b>quit()</b> 은 mainloop() 만 멈추고 창 객체는 남는다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 3</span> [종료] 버튼을 누르면 창이 닫히도록 빈칸을 채우시오. <code>tk.Button(root, text="종료", command=__________).pack()</code></summary>
+<div class="sol"><p class="ans">답: <code>root.destroy</code></p><p>해설: 괄호를 붙이지 않는다. <code>root.destroy()</code> 라고 쓰면 버튼을 만드는 순간 창이 닫혀 버린다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 9</span> 다음 프로그램을 실행했다. 창이 뜬 뒤 사용자가 X 를 눌러 닫았을 때 일어나는 일로 옳은 것은?
+<pre><code>import tkinter as tk
+root = tk.Tk()
+root.mainloop()
+label = tk.Label(root, text="안녕")
+label.pack()</code></pre>
+<ol class="ch" data-a="3"><li>창이 다시 열리고 '안녕'이 보인다</li><li>창이 떠 있는 동안 '안녕'이 보인다</li><li>창이 이미 없어진 뒤 Label 을 만들려 하므로 '안녕'은 볼 수 없고 TclError 가 발생한다</li><li>아무 일 없이 정상 종료되고 콘솔에 '안녕'이 출력된다</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ 창이 이미 없어진 뒤 Label 을 만들려 하므로 '안녕'은 볼 수 없고 TclError 가 발생한다</p><p>해설: mainloop() 아래 코드는 창을 닫은 뒤에 실행된다. root 가 파괴된 상태라 <code>TclError: can't invoke "label" command: application has been destroyed</code>(실행 확인). 위젯은 반드시 mainloop() 위에서 만든다.</p></div></details>
+
+<h3 id="w10-tree">10-3) 위젯 계층과 위젯을 만드는 공식</h3>
+<pre><code>변수 = tk.위젯이름(부모, 옵션1=값1, 옵션2=값2, ...)
+
+frame = tk.Frame(root)
+button = tk.Button(frame, text="OK")   # 부모 = frame
+label = tk.Label(root, text="Hi")      # 부모 = root
+label.config(text="Hello")             # 필요할 때 옵션 바꾸기
+label.pack()                           # 배치해야 화면에 나타난다</code></pre>
+<ul>
+<li>첫 번째 인자 = <b>부모(master)</b>: 그 부모 안에 배치된다. 부모가 닫히면 자식 위젯도 함께 사라진다. Frame 을 부모로 쓰면 위젯을 묶어 관리할 수 있다.</li>
+<li>옵션은 <b>키워드 인자</b>(3주차): <code>이름=값</code> 형태, 쓰지 않은 옵션은 기본값. <b>순서 상관없음</b>: <code>tk.Label(root, fg="red", text="Hi")</code>.</li>
+<li>위젯 이름은 모두 <b>대문자로 시작</b>: <code>tk.Label</code>, <code>tk.Button</code> …</li>
+</ul>
+<table>
+<tr><th>위젯</th><th>역할</th><th>주차</th></tr>
+<tr><td>Label</td><td>글자·그림 표시</td><td>10</td></tr>
+<tr><td>Button</td><td>클릭하면 함수 실행</td><td>10</td></tr>
+<tr><td>Entry</td><td><b>한 줄</b> 입력</td><td>10</td></tr>
+<tr><td>Frame</td><td>위젯을 담는 상자</td><td>10</td></tr>
+<tr><td>Checkbutton</td><td>여러 개 선택</td><td>10</td></tr>
+<tr><td>Radiobutton</td><td>하나만 선택</td><td>10</td></tr>
+<tr><td>Text / Listbox / Scale / Canvas</td><td>여러 줄 입력 / 목록 선택 / 슬라이더 / 그림 그리기</td><td>11</td></tr>
+</table>
+<div class="box def"><div class="lbl">위젯 변수에 None 이 저장되는 이유</div>
+<code>label = tk.Label(root, text="x").pack()</code> → <code>tk.Label(...)</code>은 위젯을 돌려주지만 <b><code>.pack()</code> 은 None 을 돌려준다</b> → 변수에 None 저장 → <code>label.config(...)</code>에서 <code>AttributeError: 'NoneType' object has no attribute 'config'</code>. 해결: 만들기와 배치를 <b>두 줄로 분리</b>. (grid(), place() 도 None 반환)</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 10</span> <code>tk.Button(frame, text="OK")</code> 에서 첫 번째 인자 <code>frame</code> 의 역할은?
+<ol class="ch" data-a="1"><li>버튼이 놓일 부모(master) 위젯</li><li>버튼에 표시될 글자</li><li>버튼을 눌렀을 때 호출될 함수</li><li>버튼의 배치 방식</li></ol></summary>
+<div class="sol"><p class="ans">답: ① 버튼이 놓일 부모(master) 위젯</p><p>해설: 위젯 생성의 첫 인자는 부모. 글자는 text=, 함수는 command=, 배치는 pack/grid/place 로 따로 한다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">OX 4</span> <code>tk.Label(root, fg="red", text="Hi")</code> 처럼 text 보다 fg 를 먼저 쓰면 오류가 난다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: 옵션은 키워드 인자라서 순서가 상관없다. 쓰지 않은 옵션은 기본값을 쓴다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 11</span> 10주차에서 다루는 위젯과 그 역할의 연결이 옳지 <b>않은</b> 것은?
+<ol class="ch" data-a="3"><li>Label - 글자·그림 표시</li><li>Frame - 위젯을 담는 상자</li><li>Entry - 여러 줄 입력</li><li>Radiobutton - 여러 개 중 하나만 선택</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ Entry - 여러 줄 입력</p><p>해설: Entry 는 <b>한 줄</b> 입력. 여러 줄 입력은 Text(11주차).</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 12</span> 다음 코드 실행 결과는?
+<pre><code>label = tk.Label(root, text="x").pack()
+print(label)</code></pre>
+<ol class="ch" data-a="2"><li>x</li><li>None</li><li>&lt;tkinter.Label object .!label&gt;</li><li>AttributeError</li></ol></summary>
+<div class="sol"><p class="ans">답: ② None</p><p>해설: 변수에는 마지막에 호출된 <code>.pack()</code> 의 반환값 None 이 저장된다(실행 확인). 오류는 이후 <code>label.config(...)</code> 처럼 None 의 속성을 쓸 때 난다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 13</span> <code>label = tk.Label(root, text="x").pack()</code> 다음에 <code>label.config(text="y")</code> 를 실행하면?
+<ol class="ch" data-a="2"><li>글자가 y 로 바뀐다</li><li>AttributeError 가 발생한다</li><li>NameError 가 발생한다</li><li>아무 일도 없다</li></ol></summary>
+<div class="sol"><p class="ans">답: ② AttributeError 가 발생한다</p><p>해설: label 이 None 이므로 <code>AttributeError: 'NoneType' object has no attribute 'config'</code>. label 이라는 이름은 정의되어 있으니 NameError 는 아니다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 5</span> <code>frame = tk.Frame(root)</code>, <code>btn = tk.Button(frame, text="OK")</code> 로 만든 뒤 <code>frame.destroy()</code> 를 호출하면 btn 도 함께 사라진다.
+<ol class="ch ox" data-a="1"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: O</p><p>해설: 부모가 닫히면(없어지면) 자식 위젯도 함께 사라진다(실행 확인: btn.winfo_exists() → 0).</p></div></details>
+
+<h3 id="w10-label">10-4) Label: 옵션, 색, 글꼴, 내용 바꾸기</h3>
+<pre><code>label = tk.Label(root, text="안녕하세요, tkinter!",
+                 font=("맑은 고딕", 16), fg="navy")
+label.pack(pady=30)          # 위아래 여백 30 픽셀</code></pre>
+<table>
+<tr><th>옵션</th><th>의미</th><th>예</th></tr>
+<tr><td><code>text</code></td><td>표시할 글자</td><td><code>text="이름"</code></td></tr>
+<tr><td><code>font</code></td><td>글꼴·크기·스타일</td><td><code>font=("맑은 고딕", 14)</code></td></tr>
+<tr><td><code>fg</code> / <code>bg</code></td><td>글자색(foreground) / 배경색(background)</td><td><code>fg="red", bg="yellow"</code></td></tr>
+<tr><td><code>width</code></td><td>너비(<b>글자 수 단위</b>)</td><td><code>width=20</code></td></tr>
+<tr><td><code>padx</code> / <code>pady</code></td><td><b>안쪽</b> 여백</td><td><code>padx=10</code></td></tr>
+<tr><td><code>relief</code></td><td>테두리 모양</td><td><code>relief="ridge"</code></td></tr>
+<tr><td><code>anchor</code></td><td>글자 위치(동서남북)</td><td><code>anchor="w"</code></td></tr>
+<tr><td><code>wraplength</code></td><td>줄바꿈 기준(<b>픽셀</b>)</td><td><code>wraplength=200</code></td></tr>
+</table>
+<ul>
+<li>색: 이름(<code>"red"</code>, <code>"navy"</code>, <code>"lightyellow"</code>) 또는 16진수 <code>#RRGGBB</code>(빨강·초록·파랑 각 00~FF, <code>#000000</code>=검정). <span class="fix">(슬라이드의 #RRGGBBAA 투명도 표기는 tkinter 에서 지원하지 않는다: <code>fg="#2F6F8F80"</code> → TclError invalid color name, 실행 확인)</span></li>
+<li>글꼴: <code>font=(글꼴, 크기, 스타일)</code> 튜플. 스타일 <code>"bold"</code> 굵게, <code>"italic"</code> 기울임, <code>"underline"</code> 밑줄. 글꼴 이름은 설치된 이름(Windows 한글: 맑은 고딕).</li>
+</ul>
+<pre><code>label.config(text="새 글자")     # 방법1 : config()  - 가장 간단
+label["text"] = "새 글자"        # 방법2 : 딕셔너리처럼 쓰기
+old = label["text"]              #         읽기도 가능
+var = tk.StringVar()             # 방법3 : textvariable - 여러 위젯이 공유하거나 입력칸과 연결
+label = tk.Label(root, textvariable=var)
+var.set("새 글자")               # Label 도 따라 바뀜</code></pre>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+<code>label.text = "안녕"</code> 은 파이썬 속성만 하나 만들 뿐 <b>화면은 바뀌지 않는다</b>. <code>label.set(...)</code> 은 Label 에 없는 메소드(AttributeError). config() 는 위젯을 만든 뒤 호출하며, 다른 메소드에서 바꾸려면 위젯이 <code>self.label</code> 에 저장되어 있어야 한다.<br>
+Label 의 padx/pady(생성 옵션) = <b>안쪽</b> 여백, pack(padx, pady) = <b>바깥</b> 여백.</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 14</span> Label 의 옵션과 의미의 연결이 옳은 것은?
+<ol class="ch" data-a="4"><li><code>fg</code> - 배경색</li><li><code>width</code> - 너비(픽셀 단위)</li><li><code>anchor</code> - 테두리 모양</li><li><code>wraplength</code> - 줄바꿈 기준(픽셀)</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ <code>wraplength</code> - 줄바꿈 기준(픽셀)</p><p>해설: fg 는 글자색(배경은 bg), width 는 <b>글자 수</b> 단위, 테두리 모양은 relief, anchor 는 글자 위치.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 4</span> 글자를 굵게 표시하도록 빈칸을 채우시오. <code>tk.Label(root, text="굵게", font=("맑은 고딕", 12, ______))</code></summary>
+<div class="sol"><p class="ans">답: <code>"bold"</code></p><p>해설: 스타일은 "bold"(굵게), "italic"(기울임), "underline"(밑줄). font 는 (글꼴, 크기, 스타일) 튜플.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">OX 6</span> tkinter 에서 <code>fg="#2F6F8F"</code> 처럼 색을 지정할 때 #RRGGBB 의 각 두 자리는 빨강·초록·파랑을 00~FF 로 나타낸다.
+<ol class="ch ox" data-a="1"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: O</p><p>해설: #000000 은 검정, #FFFFFF 는 흰색. 색 이름("red", "navy")도 쓸 수 있다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 15</span> Label 의 글자를 프로그램 실행 중에 바꾸는 올바른 코드는?
+<ol class="ch" data-a="2"><li><code>label.text = "안녕"</code></li><li><code>label.config(text="안녕")</code></li><li><code>label.set("안녕")</code></li><li><code>label.change("안녕")</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ② <code>label.config(text="안녕")</code></p><p>해설: ① 은 파이썬 속성만 만들 뿐 화면은 그대로(실행 확인: 이후 <code>label["text"]</code> 는 예전 글자). ③④ 는 Label 에 없는 메소드라 AttributeError.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 5</span> 다음 코드의 출력은?
+<pre><code>label = tk.Label(root, text="A")
+label["text"] = "B"
+label.text = "C"
+print(label["text"])</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>B</code></p><p>해설: <code>label["text"] = "B"</code> 는 위젯 옵션을 바꾸지만, <code>label.text = "C"</code> 는 위젯 옵션과 무관한 파이썬 속성이다(실행 확인).</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 16</span> Label 의 내용을 바꾸는 세 가지 방법 중, 여러 위젯이 같은 글자를 공유하거나 입력칸과 연결할 때 알맞은 것은?
+<ol class="ch" data-a="3"><li><code>label.config(text=...)</code></li><li><code>label["text"] = ...</code></li><li><code>textvariable=</code> 로 StringVar 연결 후 <code>var.set(...)</code></li><li><code>label.pack(text=...)</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ③ <code>textvariable=</code> 로 StringVar 연결 후 <code>var.set(...)</code></p><p>해설: config() 는 글자 하나만 바꿀 때 가장 간단, ["text"] 는 딕셔너리처럼 읽고 쓸 때. pack 에는 text 옵션이 없다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 17</span> 다음 중 <b>오류가 나지 않는</b> 코드는? (root 는 이미 만들어져 있다)
+<ol class="ch" data-a="1"><li><code>tk.Label(root, text="x", font=("맑은 고딕", 12, "italic")).pack()</code></li><li><code>tk.Label(root, txt="x").pack()</code></li><li><code>tk.Label(root, text="x", fg="#2F6F8").pack()</code></li><li><code>tk.Label(root, text="x").pack(anchor="left")</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ① <code>tk.Label(root, text="x", font=("맑은 고딕", 12, "italic")).pack()</code></p><p>해설: ② 없는 옵션 txt → TclError unknown option "-txt". ③ 16진수 다섯 자리는 잘못된 색 → TclError invalid color name. ④ anchor 는 n, s, e, w, nw … 만 허용 → TclError bad anchor "left"(모두 실행 확인).</p></div></details>
+
+<h3 id="w10-button" data-star>10-5) Button 과 command (콜백)</h3>
+<pre><code>import tkinter as tk
+def hello():                           # 콜백 함수
+    label.config(text="버튼이 눌렸습니다!")
+
+root = tk.Tk()
+root.geometry("300x130")
+label = tk.Label(root, text="아직 안 눌렀어요")
+label.pack(pady=15)
+button = tk.Button(root, text="누르세요", command=hello)
+button.pack()
+root.mainloop()</code></pre>
+<table>
+<tr><th>순서</th><th>일어나는 일</th><th>Label 글자</th></tr>
+<tr><td>1</td><td>프로그램 실행(mainloop 에서 대기)</td><td>아직 안 눌렀어요</td></tr>
+<tr><td>2</td><td>[누르세요] 클릭 → 이벤트 발생</td><td>(변화 없음)</td></tr>
+<tr><td>3</td><td>tkinter 가 등록된 hello() 를 호출</td><td>(변화 없음)</td></tr>
+<tr><td>4</td><td>hello() 안에서 label.config(text=...) 실행</td><td>버튼이 눌렸습니다!</td></tr>
+<tr><td>5</td><td>hello() 가 끝나고 다시 mainloop 대기</td><td>버튼이 눌렸습니다!</td></tr>
+<tr><td>6</td><td>한 번 더 클릭하면 2~5 반복</td><td>같은 글자</td></tr>
+</table>
+<table>
+<tr><th>표현</th><th>의미</th><th>값</th></tr>
+<tr><td><code>hello</code></td><td>함수 자체</td><td>함수 객체 (<code>print(hello)</code> → <code>&lt;function hello at 0x...&gt;</code>)</td></tr>
+<tr><td><code>hello()</code></td><td>함수를 실행</td><td>반환값 (return 이 없으면 None)</td></tr>
+</table>
+<div class="box def"><div class="lbl">command=hello vs command=hello()</div>
+<b>올바름</b> <code>command=hello</code>: 함수 객체를 넘긴다. 버튼을 누를 때 tkinter 가 호출한다.<br>
+<b>잘못</b> <code>command=hello()</code>: 버튼을 <b>만드는 순간</b> hello() 가 실행되고, 그 반환값(None)이 등록된다 → 클릭해도 아무 일도 없다.<br>
+콜백에 값을 넘기는 방법(람다)은 13주차. 이번 주에는 값을 self 속성에 저장해 두고 콜백 안에서 꺼내 쓴다.</div>
+<pre><code>count = 0                   # 전역 변수
+def onclick():
+    global count            # 콜백에서 전역 변수를 바꾸려면 필요
+    count += 1
+    label.config(text=f"{count}번")</code></pre>
+<table>
+<tr><th>Button 옵션</th><th>의미</th></tr>
+<tr><td><code>text</code></td><td>버튼에 쓰는 글자</td></tr>
+<tr><td><code>command</code></td><td>눌렀을 때 호출할 함수(괄호 없이)</td></tr>
+<tr><td><code>width</code> / <code>height</code></td><td>크기(글자 수 단위)</td></tr>
+<tr><td><code>state</code></td><td><code>"normal"</code> / <code>"disabled"</code>(비활성, 눌러도 반응 없음)</td></tr>
+<tr><td><code>bg</code> / <code>fg</code></td><td>색상(macOS 는 bg 가 적용되지 않을 수 있음)</td></tr>
+</table>
+<pre><code>button.config(state="disabled")   # 눌러도 반응 없음 (빈 입력일 때 막기, 중복 클릭 방지)
+button.config(state="normal")     # 다시 활성화
+button.invoke()                   # 코드로 클릭 실행 (콜백의 반환값을 돌려줌)</code></pre>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+hello() 를 우리가 직접 호출하는 줄은 코드 어디에도 없다. 호출하는 것은 tkinter. <code>global</code> 없이 콜백에서 <code>count += 1</code> 하면 UnboundLocalError(콘솔에 Exception in Tkinter callback). 변수와 위젯이 늘어나면 전역 방식은 관리가 어려워 → 클래스(10.6).</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 18</span> 버튼을 누를 때 hello 함수가 호출되도록 올바르게 쓴 것은?
+<ol class="ch" data-a="2"><li><code>command=hello()</code></li><li><code>command=hello</code></li><li><code>command="hello"</code></li><li><code>command=(hello())</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ② <code>command=hello</code></p><p>해설: command 에는 나중에 호출할 함수 객체를 넘긴다. ①④ 는 만드는 순간 호출되어 반환값이 등록되고, ③ 은 문자열이라 함수가 아니다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 19</span> 다음 코드를 실행했을 때(창이 뜬 직후, 아직 아무것도 클릭하지 않음) 콘솔 출력은?
+<pre><code>def hello():
+    print("클릭")
+
+b = tk.Button(root, text="A", command=hello())
+b.pack()
+print("생성 완료")</code></pre>
+<ol class="ch" data-a="3"><li>생성 완료</li><li>클릭</li><li>클릭 → 생성 완료 (두 줄)</li><li>생성 완료 → 클릭 (두 줄)</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ 클릭 → 생성 완료 (두 줄)</p><p>해설: <code>command=hello()</code> 는 Button 을 만들기 전에 인자를 계산하면서 hello() 를 실행한다. 등록되는 것은 반환값 None 이라 이후 클릭해도 아무것도 출력되지 않는다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 20</span> 다음 코드의 출력으로 옳은 것은?
+<pre><code>def hello():
+    return "hi"
+f = hello
+print(f())
+print(hello)</code></pre>
+<ol class="ch" data-a="4"><li>hi / hi</li><li>None / &lt;function hello at 0x...&gt;</li><li>&lt;function hello at 0x...&gt; / hi</li><li>hi / &lt;function hello at 0x...&gt;</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ hi / &lt;function hello at 0x...&gt;</p><p>해설: <code>f = hello</code> 는 함수에 다른 이름을 붙인 것이라 f() 는 "hi". 괄호 없는 <code>hello</code> 는 함수 객체 그 자체(실행 확인).</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 6</span> 버튼을 누를 때마다 전역 변수 count 를 1 늘리려 한다. 빈칸에 들어갈 한 줄은?
+<pre><code>count = 0
+def onclick():
+    ____________
+    count += 1
+    label.config(text=f"{count}번")</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>global count</code></p><p>해설: 함수 안에서 전역 변수에 대입하려면 global 선언이 필요하다. 위젯 label 은 읽기만 하므로 global 이 필요 없다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 21</span> 위 문제에서 <code>global count</code> 줄을 빼고 실행한 뒤 버튼을 누르면?
+<ol class="ch" data-a="1"><li>콘솔에 Exception in Tkinter callback 과 UnboundLocalError 가 출력되고, 창은 그대로이며 Label 은 바뀌지 않는다</li><li>Label 이 매번 "1번"으로 바뀐다</li><li>Label 이 "1번", "2번" … 으로 정상 증가한다</li><li>프로그램(창)이 즉시 종료된다</li></ol></summary>
+<div class="sol"><p class="ans">답: ① 콘솔에 Exception in Tkinter callback 과 UnboundLocalError 가 출력되고, 창은 그대로이며 Label 은 바뀌지 않는다</p><p>해설: 함수 안에서 count 에 대입하므로 count 는 지역 변수로 취급되는데, 값을 읽기 전에 할당된 적이 없어 UnboundLocalError(실행 확인). 콜백 오류는 창을 닫지 않는다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">OX 7</span> <code>button.config(state="disabled")</code> 로 바꾼 버튼은 눌러도 반응하지 않는다.
+<ol class="ch ox" data-a="1"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: O</p><p>해설: state 는 "normal"/"disabled". 빈 입력일 때 [확인] 막기, 중복 클릭 방지에 쓴다. 다시 켜려면 state="normal".</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 7</span> 사용자가 클릭하지 않아도 코드로 버튼을 누른 것처럼 command 를 실행시키는 Button 메소드 이름은?</summary>
+<div class="sol"><p class="ans">답: <code>invoke</code></p><p>해설: <code>button.invoke()</code>. 버튼 동작을 코드로 시험할 때 쓴다. 콜백의 반환값을 돌려준다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 22</span> 다음 클래스에서 [클릭] 버튼을 3번 누른 뒤 Label 에 표시되는 글자는?
+<pre><code>class App:
+    def __init__(self, root):
+        self.count = 0
+        self.label = tk.Label(root, text="0번")
+        self.label.pack()
+        tk.Button(root, text="클릭", command=self.onclick).pack()
+
+    def onclick(self):
+        count = 0
+        count += 1
+        self.label.config(text=f"{count}번")</code></pre>
+<ol class="ch" data-a="2"><li>3번</li><li>1번</li><li>0번</li><li>NameError 발생</li></ol></summary>
+<div class="sol"><p class="ans">답: ② 1번</p><p>해설: onclick 안의 count 는 <b>지역 변수</b>라 호출될 때마다 0 에서 시작해 1 이 된다. 누적하려면 <code>self.count += 1</code> 을 써야 한다(슬라이드: "count 가 지역 변수라면 항상 1 이 표시된다").</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">서술 1</span> <code>command=hello</code> 와 <code>command=hello()</code> 의 차이를 2~3문장으로 설명하시오.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><p><code>command=hello</code> 는 함수 객체를 넘겨, 버튼을 누를 때 tkinter 가 hello 를 호출하게 한다. <code>command=hello()</code> 는 버튼을 만드는 순간 함수를 실행하고 그 반환값(None)을 등록하므로 이후 클릭에 반응하지 않는다.</p><ul><li>함수 객체 전달(등록)</li><li>만드는 순간 실행</li><li>None 이 등록되어 클릭 무반응</li></ul></div></details>
+
+<h3 id="w10-entry" data-star>10-6) Entry: 한 줄 입력과 입력 검증</h3>
+<pre><code>entry = tk.Entry(root, width=20)
+entry.insert(0, "홍길동")        # 0번 위치에 넣기
+entry.pack(padx=40, pady=25)
+text = entry.get()              # 문자열로 읽기
+print(text)                     # 홍길동</code></pre>
+<table>
+<tr><th>메소드/옵션</th><th>하는 일</th></tr>
+<tr><td><code>entry.get()</code></td><td>입력된 글자를 <b>문자열(str)</b>로 돌려준다</td></tr>
+<tr><td><code>entry.insert(0, 글자)</code></td><td>0번 위치에 글자를 넣는다 (<code>tk.END</code> = 맨 끝)</td></tr>
+<tr><td><code>entry.delete(0, tk.END)</code></td><td>처음부터 끝까지 지운다</td></tr>
+<tr><td><code>show="*"</code></td><td>입력 글자를 * 로 가린다(비밀번호)</td></tr>
+<tr><td><code>entry.focus()</code></td><td>커서를 미리 입력칸에 둔다</td></tr>
+</table>
+<table>
+<tr><th>순서</th><th>실행한 코드</th><th>Entry 안의 글자</th></tr>
+<tr><td>1</td><td><code>entry.insert(0, "홍길동")</code></td><td>홍길동</td></tr>
+<tr><td>2</td><td><code>entry.insert(0, "Hi ")</code></td><td>Hi 홍길동</td></tr>
+<tr><td>3</td><td><code>entry.insert(tk.END, "!")</code></td><td>Hi 홍길동!</td></tr>
+<tr><td>4</td><td><code>entry.delete(0, 3)</code></td><td>홍길동!</td></tr>
+<tr><td>5</td><td><code>entry.delete(0, tk.END)</code></td><td>(빈 문자열)</td></tr>
+</table>
+<p><code>delete(0, 3)</code> 은 0, 1, 2 번 글자를 지운다(<b>끝 번호 3 은 포함하지 않음</b>, 슬라이싱과 같음). <code>delete(1)</code> 처럼 하나만 쓰면 그 위치 한 글자만 지운다.</p>
+<pre><code>a = entry1.get()            # '12'  (str)
+b = entry2.get()            # '4'   (str)
+print(a + b)                # 124  이어 붙이기!
+print(int(a) + int(b))      # 16
+# int('') / float('abc') -> ValueError  -> try / except 로 처리</code></pre>
+<div class="box def"><div class="lbl">입력 검증의 흐름</div>
+① <code>get()</code> 문자열을 읽는다 → ② <code>float()</code> 숫자로 바꾼다 → ③ 계산, 결과를 Label 에 표시.<br>
+변환 실패(ValueError) → ④ except 에서 안내 메시지. try 안에 ②를 넣고, <b>예외가 발생하면 ③은 실행되지 않고 ④로 건너뛴다</b>.</div>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+<code>"12" + 4</code> → TypeError: can only concatenate str (not "int") to str. <code>float('')</code> → ValueError: could not convert string to float: ''. <code>float(" 3 ")</code> 은 앞뒤 공백을 무시하고 3.0 (오류 아님), <code>int("3.5")</code> 는 ValueError.</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 23</span> Entry 위젯에 입력된 내용을 문자열로 읽는 메소드는?
+<ol class="ch" data-a="1"><li><code>entry.get()</code></li><li><code>entry.read()</code></li><li><code>entry.value</code></li><li><code>entry.text()</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ① <code>entry.get()</code></p><p>해설: get() 은 항상 str 을 돌려준다. read/value/text() 는 Entry 에 없다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 8</span> Entry 가 비어 있을 때 다음을 차례로 실행한 뒤 <code>entry.get()</code> 의 값은?
+<pre><code>entry.insert(0, "홍길동")
+entry.insert(0, "Hi ")
+entry.insert(tk.END, "!")
+entry.delete(0, 3)</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>홍길동!</code></p><p>해설: "홍길동" → "Hi 홍길동" → "Hi 홍길동!" → delete(0, 3) 이 0~2번 "Hi "(공백 포함 3글자)를 지운다(실행 확인).</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 24</span> Entry 에 "python" 이 들어 있을 때 <code>entry.delete(2, 4)</code> 를 실행한 결과는?
+<ol class="ch" data-a="3"><li>pyn</li><li>pyhon</li><li>pyon</li><li>ython</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ pyon</p><p>해설: 2, 3 번 글자("th")를 지운다. 끝 번호 4 는 포함하지 않는다(실행 확인).</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 25</span> Entry 에 "홍길동!" 이 있을 때 <code>entry.delete(1)</code> 다음 <code>entry.insert(1, "AB")</code> 를 실행한 결과는?
+<ol class="ch" data-a="4"><li>AB홍길동!</li><li>홍AB!</li><li>홍AB길동!</li><li>홍AB동!</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ 홍AB동!</p><p>해설: delete(1) 은 1번 한 글자 '길'만 지워 "홍동!", 이어서 1번 위치에 "AB" 를 넣어 "홍AB동!"(실행 확인).</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 26</span> entry1 에 12, entry2 에 4 를 입력했을 때 다음 코드의 출력은?
+<pre><code>a = entry1.get()
+b = entry2.get()
+print(a + b)</code></pre>
+<ol class="ch" data-a="2"><li>16</li><li>124</li><li>16.0</li><li>TypeError</li></ol></summary>
+<div class="sol"><p class="ans">답: ② 124</p><p>해설: get() 은 문자열이라 + 는 이어 붙이기. 덧셈하려면 int()/float() 로 변환해야 한다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 9</span> Entry 의 내용을 처음부터 끝까지 모두 지우는 코드를 완성하시오. <code>entry.delete(0, ________)</code></summary>
+<div class="sol"><p class="ans">답: <code>tk.END</code></p><p>해설: tk.END 는 문자열 'end' 로, 맨 끝 위치를 뜻한다. 맨 끝에 덧붙일 때도 <code>insert(tk.END, ...)</code>.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 27</span> 비밀번호 입력칸처럼 입력한 글자를 * 로 가리려면 Entry 에 어떤 옵션을 주는가?
+<ol class="ch" data-a="1"><li><code>show="*"</code></li><li><code>hide="*"</code></li><li><code>mask="*"</code></li><li><code>text="*"</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ① <code>show="*"</code></p><p>해설: 예: <code>tk.Entry(left, width=10, show="*")</code>. 커서를 미리 두는 것은 focus().</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 8</span> Entry 가 비어 있을 때 <code>float(entry.get())</code> 은 0.0 을 돌려준다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: get() 은 빈 문자열 '' 을 돌려주고, <code>float('')</code> 은 <code>ValueError: could not convert string to float: ''</code>. try/except ValueError 로 처리한다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 28</span> 입력값 s 에 대해 다음 코드를 실행한다. s 가 <code>" 3 "</code>(앞뒤 공백 포함)일 때와 <code>"abc"</code> 일 때의 출력을 순서대로 짝지은 것은?
+<pre><code>try:
+    a = float(s)
+    print("변환")
+    print("계산")
+except ValueError:
+    print("안내")</code></pre>
+<ol class="ch" data-a="3"><li>안내 / 안내</li><li>변환, 안내 / 안내</li><li>변환, 계산 / 안내</li><li>변환, 계산 / 변환, 안내</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ 변환, 계산 / 안내</p><p>해설: float() 은 앞뒤 공백을 무시하므로 " 3 " 은 3.0 으로 변환된다(실행 확인). "abc" 는 float() 에서 바로 예외가 나서 아래 print 들은 건너뛰고 except 로 간다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 2</span> 클래스 안의 콜백 add 를 작성하시오. self.entry1, self.entry2 에 입력된 값을 <b>정수</b>로 바꿔 더한 뒤 self.result Label 에 "합: 16" 처럼 표시하고, 정수로 바꿀 수 없으면(빈칸, 1.5 등) "정수를 입력하세요" 를 표시한다.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><pre><code>def add(self):
+    try:
+        a = int(self.entry1.get())
+        b = int(self.entry2.get())
+        self.result.config(text=f"합: {a + b}")
+    except ValueError:
+        self.result.config(text="정수를 입력하세요")</code></pre><ul><li>get() 은 str → int() 변환 (변환 없이 + 하면 "124")</li><li>변환을 try 안에, except ValueError 에서 안내</li><li>config(text=...) 로 결과 표시 (실행 확인: 12, 4 → 합: 16 / 1.5 → 안내)</li></ul></div></details>
+
+<h3 id="w10-var">10-7) StringVar 등 tkinter 변수</h3>
+<pre><code>text = tk.StringVar()                      # 변수
+entry = tk.Entry(root, textvariable=text)
+label = tk.Label(root, textvariable=text)
+entry.pack(pady=10)
+label.pack()
+text.set("함께 바뀝니다")                  # Entry 와 Label 모두 바뀜
+# Entry 에 입력하면 Label 도 바뀐다</code></pre>
+<table>
+<tr><th>변수 클래스</th><th>값</th><th>기본값</th></tr>
+<tr><td><code>tk.StringVar</code></td><td>문자열</td><td><code>''</code></td></tr>
+<tr><td><code>tk.IntVar</code></td><td>정수</td><td><code>0</code></td></tr>
+<tr><td><code>tk.DoubleVar</code></td><td>실수</td><td><code>0.0</code></td></tr>
+<tr><td><code>tk.BooleanVar</code></td><td>참/거짓</td><td><code>False</code></td></tr>
+</table>
+<p><code>textvariable=var</code> 로 연결하면 <code>var.get()</code> / <code>var.set()</code> 으로 글자를 읽고 쓴다. 같은 변수를 쓰는 위젯은 함께 바뀐다. 초기값: <code>tk.StringVar(value="M")</code>.</p>
+<table>
+<tr><th></th><th>entry.get()</th><th>StringVar</th></tr>
+<tr><td>값 읽기</td><td><code>self.entry.get()</code></td><td><code>self.name.get()</code></td></tr>
+<tr><td>값 바꾸기</td><td><code>delete(0, tk.END)</code> 후 <code>insert(0, ...)</code></td><td><code>self.name.set(...)</code> 한 줄</td></tr>
+<tr><td>여러 위젯과 공유</td><td>불가능(직접 복사)</td><td>같은 변수를 textvariable 로 공유</td></tr>
+<tr><td>위젯 변수 필요</td><td>필요(self.entry)</td><td>위젯이 없어도 값 접근 가능</td></tr>
+<tr><td>이 수업의 예제</td><td>예제3 계산기</td><td>예제2 인사, 예제4 카페 주문</td></tr>
+</table>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+선택 기준: 값을 자주 바꾸거나 여러 위젯이 공유하면 StringVar, 한 번 읽고 끝이면 entry.get(). 변수 객체 자체가 아니라 <b>.get()</b> 한 값을 써야 한다(10-10, 예제4 함정).</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 29</span> tkinter 변수 클래스와 기본값(값을 주지 않고 만든 뒤 바로 get())의 연결이 옳지 <b>않은</b> 것은?
+<ol class="ch" data-a="3"><li><code>StringVar</code> - <code>''</code></li><li><code>IntVar</code> - <code>0</code></li><li><code>DoubleVar</code> - <code>None</code></li><li><code>BooleanVar</code> - <code>False</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ③ <code>DoubleVar</code> - <code>None</code></p><p>해설: DoubleVar 의 기본값은 <code>0.0</code>(실행 확인). 기본값이 None 인 tkinter 변수는 없다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 10</span> Entry 나 Label 을 StringVar 와 연결할 때 쓰는 옵션 이름은? <code>tk.Entry(root, __________=self.name)</code></summary>
+<div class="sol"><p class="ans">답: <code>textvariable</code></p><p>해설: Checkbutton/Radiobutton 은 <code>variable=</code> 를 쓴다. 헷갈리지 말 것.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 30</span> 다음 코드 실행 후 <code>label["text"]</code> 의 값은?
+<pre><code>v = tk.StringVar()
+entry = tk.Entry(root, textvariable=v)
+label = tk.Label(root, textvariable=v)
+v.set("함께")
+entry.insert(tk.END, "!")</code></pre>
+<ol class="ch" data-a="2"><li>함께</li><li>함께!</li><li>!</li><li>(빈 문자열)</li></ol></summary>
+<div class="sol"><p class="ans">답: ② 함께!</p><p>해설: Entry 에 글자를 넣으면 연결된 변수 v 가 "함께!" 로 바뀌고, 같은 변수를 쓰는 Label 도 따라 바뀐다(실행 확인).</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 9</span> textvariable 로 StringVar 를 연결해 두면, 위젯 객체를 따로 저장하지 않아도 변수의 get()/set() 으로 값을 읽고 쓸 수 있다.
+<ol class="ch ox" data-a="1"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: O</p><p>해설: 예제2 의 결과 Label 은 변수에 저장하지 않고 <code>self.message.set(...)</code> 만으로 글자를 바꾼다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 31</span> StringVar 없이 Entry 의 내용을 "새 값" 으로 바꾸는 코드로 옳은 것은?
+<ol class="ch" data-a="4"><li><code>entry.set("새 값")</code></li><li><code>entry.config(text="새 값")</code></li><li><code>entry.insert(0, "새 값")</code> 한 줄이면 충분하다</li><li><code>entry.delete(0, tk.END)</code> 다음 <code>entry.insert(0, "새 값")</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ④ <code>entry.delete(0, tk.END)</code> 다음 <code>entry.insert(0, "새 값")</code></p><p>해설: Entry 에는 set 이 없고, insert 만 하면 기존 글자 앞에 붙는다. StringVar 라면 <code>var.set("새 값")</code> 한 줄.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 32</span> 다음 중 StringVar(textvariable) 를 쓰는 것이 더 알맞은 경우는?
+<ol class="ch" data-a="3"><li>버튼을 누를 때 입력값을 한 번 읽어 계산하고 끝나는 계산기</li><li>Label 의 글자색만 바꾸는 경우</li><li>입력칸에 쓴 이름이 다른 Label 에도 동시에 보이게 하는 경우</li><li>위젯을 화면에 배치하는 경우</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ 입력칸에 쓴 이름이 다른 Label 에도 동시에 보이게 하는 경우</p><p>해설: 여러 위젯이 값을 공유하거나 자주 바꾸면 StringVar, 한 번 읽고 끝이면 entry.get()(예제3 계산기).</p></div></details>
+
+<h3 id="w10-pack">10-8) 배치관리자와 pack</h3>
+<div class="box def"><div class="lbl">만들기 ≠ 놓기</div>
+<code>tk.Label(root, ...)</code> 은 메모리에 위젯 객체만 만든다. <code>.pack()</code> / <code>.grid()</code> / <code>.place()</code> 를 호출해야 부모 안의 위치·크기가 정해져 화면에 나타난다. 배치를 빼먹으면 <b>오류 없이 빈 창</b>.</div>
+<table>
+<tr><th></th><th>pack</th><th>grid</th><th>place</th></tr>
+<tr><td>위치 정하는 법</td><td>부모의 남은 공간에 차례로 쌓는다</td><td>행·열 격자의 칸에 넣는다</td><td>좌표(x, y)를 직접 지정</td></tr>
+<tr><td>핵심 옵션</td><td>side fill expand padx pady anchor</td><td>row column sticky columnspan padx pady</td><td>x y width height relx rely</td></tr>
+<tr><td>잘 맞는 화면</td><td>위→아래 나열 / 한 줄 나열</td><td>입력 양식, 계산기 키패드</td><td>그림 위 표시, 겹치는 배치</td></tr>
+<tr><td>단점</td><td>복잡한 정렬은 Frame 이 여럿 필요</td><td>칸 크기가 가장 큰 위젯에 맞춰짐</td><td>창 크기가 바뀌면 어긋남</td></tr>
+</table>
+<p>이 수업의 기본 규칙: 한 번에 한 가지 방식만 쓰고, 영역을 나눌 때는 Frame 을 쓴다.</p>
+<ul>
+<li>pack() 을 <b>호출한 순서대로</b> 배치된다(위젯을 만든 순서가 아님).</li>
+<li>기본값 <code>side="top"</code>: 직전 위젯의 아래에 놓인다. geometry 를 지정하지 않으면 창은 위젯을 담을 최소 크기로 줄어든다. 각 위젯은 자기 크기만큼만 차지하고 가운데에 놓인다.</li>
+</ul>
+<table>
+<tr><th>side 값</th><th>붙는 위치</th><th>다음 위젯이 놓이는 곳</th></tr>
+<tr><td><code>"top"</code>(기본)</td><td>남은 공간의 위쪽</td><td>그 아래</td></tr>
+<tr><td><code>"bottom"</code></td><td>남은 공간의 아래쪽</td><td>그 위</td></tr>
+<tr><td><code>"left"</code></td><td>남은 공간의 왼쪽</td><td>그 오른쪽</td></tr>
+<tr><td><code>"right"</code></td><td>남은 공간의 오른쪽</td><td>그 왼쪽</td></tr>
+</table>
+<pre><code>root.geometry("300x200")
+top.pack(fill="x")                      # 1. 윗줄을 가로로 전부
+left.pack(side="left", fill="y")        # 2. 남은 공간의 왼쪽
+right.pack(side="right", fill="y")      # 3. 남은 공간의 오른쪽
+mid.pack(expand=True, fill="both")      # 4. 남은 곳을 모두 채움</code></pre>
+<p>pack 의 원리: <b>남은 공간을 잘라 쓴다</b>. 공간을 먼저 차지한 위젯이 우선이라 순서를 바꾸면 모양이 달라진다.</p>
+<table>
+<tr><th>옵션</th><th>의미</th></tr>
+<tr><td><code>fill="x"/"y"/"both"</code></td><td>할당된 공간을 가로/세로/양쪽으로 채움(<b>위젯 자체가 늘어남</b>)</td></tr>
+<tr><td><code>expand=True</code></td><td>부모에 남은 공간을 나눠 받음(<b>칸이 커짐</b>, 위젯 크기는 그대로)</td></tr>
+<tr><td><code>padx</code> / <code>pady</code></td><td>위젯 <b>바깥</b> 여백(픽셀)</td></tr>
+<tr><td><code>anchor="w"</code></td><td>할당된 공간 안에서 위젯의 위치(n, s, e, w, nw …)</td></tr>
+</table>
+<table>
+<tr><th>조합</th><th>결과</th></tr>
+<tr><td>둘 다 없음</td><td>자기 크기 그대로, 칸 안에서 가운데</td></tr>
+<tr><td>fill="x" 만</td><td>가로 방향 칸이 이미 넓으면 가로로 늘어남</td></tr>
+<tr><td>expand=True 만</td><td>칸은 커지지만 위젯은 그대로(가운데에 떠 있음)</td></tr>
+<tr><td>expand=True, fill="both"</td><td>남은 공간을 모두 받고 위젯도 꽉 채움(창 크기를 바꿔도 따라감)</td></tr>
+</table>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+fill 은 칸이 커지지 않았다면 효과가 없다. anchor 값은 방위 글자(n, s, e, w…)로 쓴다: <code>anchor="left"</code> 는 TclError. side 값은 top/bottom/left/right 뿐.</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 33</span> 옵션 없이 <code>pack()</code> 을 호출했을 때 side 의 기본값은?
+<ol class="ch" data-a="1"><li><code>"top"</code></li><li><code>"left"</code></li><li><code>"center"</code></li><li><code>"bottom"</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ① <code>"top"</code></p><p>해설: 기본은 남은 공간의 위쪽에 붙어 위에서 아래로 쌓인다. center 는 side 값이 아니다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 34</span> 다음 코드로 만든 창에서 위에서 아래로 보이는 글자 순서는?
+<pre><code>a = tk.Label(root, text="1")
+b = tk.Label(root, text="2")
+c = tk.Label(root, text="3")
+c.pack()
+a.pack()
+b.pack()</code></pre>
+<ol class="ch" data-a="4"><li>1, 2, 3</li><li>3, 2, 1</li><li>2, 1, 3</li><li>3, 1, 2</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ 3, 1, 2</p><p>해설: pack() 을 <b>호출한 순서</b>대로 배치된다. 위젯을 만든 순서와는 무관(실행 확인).</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 35</span> 다음 코드에서 창에 왼쪽부터 보이는 버튼 순서는?
+<pre><code>for t in ("A", "B", "C"):
+    tk.Button(root, text=t).pack(side="right")</code></pre>
+<ol class="ch" data-a="2"><li>A B C</li><li>C B A</li><li>A, B, C 가 위에서 아래로</li><li>B A C</li></ol></summary>
+<div class="sol"><p class="ans">답: ② C B A</p><p>해설: side="right" 는 남은 공간의 오른쪽에 붙고 다음 위젯은 그 왼쪽에 놓인다. A 가 맨 오른쪽, 그 왼쪽에 B, 다시 왼쪽에 C(실행 확인: x 좌표 C &lt; B &lt; A).</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 36</span> <code>expand=True</code> 만 주고 fill 은 주지 않은 Label 의 모습으로 옳은 것은?
+<ol class="ch" data-a="3"><li>남은 공간을 위젯이 꽉 채운다</li><li>가로로만 늘어난다</li><li>할당된 칸은 커지지만 위젯 크기는 그대로이며 칸 가운데에 떠 있다</li><li>오류가 난다</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ 할당된 칸은 커지지만 위젯 크기는 그대로이며 칸 가운데에 떠 있다</p><p>해설: expand 는 칸을 키우고, fill 은 받은 칸을 위젯이 채울지 정한다. 꽉 채우려면 <code>expand=True, fill="both"</code>.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 11</span> 남은 공간을 모두 받고 위젯도 가로·세로로 꽉 채우도록 빈칸을 채우시오. <code>mid.pack(expand=True, fill=______)</code></summary>
+<div class="sol"><p class="ans">답: <code>"both"</code></p><p>해설: fill 값은 "x", "y", "both".</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 10</span> <code>pack(padx=10, pady=10)</code> 의 padx/pady 는 위젯 안쪽 여백이라 위젯 자체가 커진다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: pack(또는 grid)의 padx/pady 는 위젯 <b>바깥</b> 여백. 위젯을 만들 때 주는 Label/LabelFrame 의 padx/pady 가 안쪽 여백이다(grid 의 안쪽 여백은 ipadx/ipady).</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 37</span> 할당된 공간 안에서 Label 을 왼쪽에 붙이려 한다. 올바른 코드는?
+<ol class="ch" data-a="4"><li><code>label.pack(anchor="left")</code></li><li><code>label.pack(fill="left")</code></li><li><code>label.pack(sticky="w")</code></li><li><code>label.pack(anchor="w")</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ④ <code>label.pack(anchor="w")</code></p><p>해설: anchor 는 방위(n, s, e, w, nw …)로 쓴다. ① 은 TclError bad anchor "left"(실행 확인), ② fill 은 x/y/both 만, ③ sticky 는 grid 옵션이다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 38</span> 300x200 창에서 슬라이드 예제의 순서를 바꿔 다음처럼 pack 했다. 결과로 옳은 것은?
+<pre><code>left.pack(side="left", fill="y")
+top.pack(fill="x")</code></pre>
+<ol class="ch" data-a="1"><li>left 가 창의 왼쪽 세로 전체를 차지하고, top 은 left 오른쪽의 남은 너비만 가로로 채운다</li><li>top 이 창 위쪽 가로 전체를 차지하고, left 는 그 아래에서 세로로 채운다</li><li>순서와 상관없이 원래 예제와 같은 모양이 된다</li><li>같은 부모에서 side 를 섞었으므로 TclError</li></ol></summary>
+<div class="sol"><p class="ans">답: ① left 가 창의 왼쪽 세로 전체를 차지하고, top 은 left 오른쪽의 남은 너비만 가로로 채운다</p><p>해설: pack 은 남은 공간을 잘라 쓰므로 먼저 pack 한 위젯이 우선이다(실행 확인: left 높이 200, top 은 x=23 부터 너비 277). side 를 섞는 것은 오류가 아니다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 3</span> 300x200 창에 Label 세 개를 pack 으로 배치하는 코드를 쓰시오. top 은 맨 위 가로 전체, left 는 남은 공간의 왼쪽 세로 전체, mid 는 나머지 공간을 모두 받아 꽉 채운다. (위젯은 이미 만들어져 있다)</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><pre><code>top.pack(fill="x")
+left.pack(side="left", fill="y")
+mid.pack(expand=True, fill="both")</code></pre><ul><li>순서가 중요: top 을 먼저 pack 해야 가로 전체를 차지</li><li>left 는 side="left" + fill="y"</li><li>mid 는 expand=True 와 fill="both" 둘 다</li></ul></div></details>
+
+<h3 id="w10-grid">10-9) grid · place · 혼용 금지 · Frame · LabelFrame</h3>
+<pre><code>tk.Label(root, text="이름").grid(row=0, column=0)
+tk.Entry(root).grid(row=0, column=1)
+tk.Label(root, text="나이").grid(row=1, column=0)
+tk.Entry(root).grid(row=1, column=1)
+btn = tk.Button(root, text="확인")
+btn.grid(row=2, column=0, columnspan=2, sticky="we")   # 두 칸 합치고 가로로 꽉</code></pre>
+<table>
+<tr><th>grid 옵션</th><th>의미</th><th>예</th></tr>
+<tr><td><code>row</code> / <code>column</code></td><td>행/열 번호(<b>0부터</b>)</td><td><code>row=1, column=0</code></td></tr>
+<tr><td><code>rowspan</code> / <code>columnspan</code></td><td>여러 행/열을 합쳐서 사용</td><td><code>columnspan=2</code></td></tr>
+<tr><td><code>sticky</code></td><td>칸 안에서 붙는 방향. 둘 이상이면 늘어남</td><td><code>"w"</code> <code>"we"</code> <code>"nsew"</code></td></tr>
+<tr><td><code>padx</code> / <code>pady</code></td><td>위젯 바깥 여백</td><td><code>padx=5</code></td></tr>
+<tr><td><code>ipadx</code> / <code>ipady</code></td><td>위젯 <b>안쪽</b> 여백(위젯이 커짐)</td><td><code>ipadx=10</code></td></tr>
+</table>
+<p>sticky: <code>"w"</code> 칸의 왼쪽에 붙음(왼쪽 정렬), <code>"we"</code> 칸의 가로를 꽉 채움, <code>"nsew"</code> 가로·세로 모두 채움. 열 너비는 그 열에서 <b>가장 큰 위젯</b>에 맞춰지므로('전화번호(숫자만)'), 짧은 '이름'은 sticky 가 없으면 칸 가운데에 놓인다 → <code>sticky="w"</code> 로 왼쪽 정렬. 좌표가 같은 두 위젯은 서로 겹친다.</p>
+<pre><code>root.geometry("300x150")
+tk.Label(root, text="x=20, y=30").place(x=20, y=30)
+tk.Button(root, text="x=150, y=80").place(x=150, y=80)</code></pre>
+<p>place: 좌표의 기준은 <b>부모의 왼쪽 위 모서리</b>, 오른쪽이 +x, 아래쪽이 +y. 장점: 픽셀 단위로 정확, 위젯을 겹칠 수 있음. 단점: 창 크기·글꼴이 바뀌면 겹치거나 잘림, 위젯이 많으면 좌표 계산이 어려움.</p>
+<div class="box def"><div class="lbl">같은 부모에서 pack 과 grid 혼용 금지</div>
+<pre><code>tk.Label(root, text="A").pack()
+tk.Label(root, text="B").grid(row=0, column=0)</code></pre>
+<code>_tkinter.TclError: cannot use geometry manager grid inside . which already has slaves managed by pack</code><br>
+원인: 부모 root 의 자식 중 A 는 pack, B 는 grid. 해결: 한쪽 영역을 <b>Frame</b> 에 담으면 부모가 달라지므로 각 Frame 안에서는 다른 방식을 써도 된다.</div>
+<pre><code>left = tk.Frame(root, relief="groove", bd=2)
+right = tk.Frame(root, relief="groove", bd=2)
+left.pack(side="left", padx=10, pady=10)     # root 의 자식은 left, right 뿐 → pack 만
+right.pack(side="left", padx=10, pady=10)
+tk.Label(left, text="ID").grid(row=0, column=0)          # left 안에서는 grid
+tk.Entry(left, width=10).grid(row=0, column=1)
+tk.Label(left, text="PW").grid(row=1, column=0)
+tk.Entry(left, width=10, show="*").grid(row=1, column=1)
+tk.Button(right, text="로그인").pack(padx=15, pady=8)    # right 안에서는 pack
+tk.Button(right, text="취소").pack(padx=15, pady=8)</code></pre>
+<pre><code>size = tk.StringVar(value="M")
+box = tk.LabelFrame(root, text="사이즈 선택", padx=10, pady=5)   # 제목이 테두리에 붙는 영역
+box.pack(padx=20, pady=15)
+for s in ("S", "M", "L"):
+    rb = tk.Radiobutton(box, text=s, variable=size, value=s)    # 부모가 box → box 안에 놓임
+    rb.pack(side="left")</code></pre>
+<p>LabelFrame(…, padx, pady) 는 <b>안쪽</b> 여백, pack(padx, pady) 는 <b>바깥</b> 여백.</p>
+<table>
+<tr><th>레이아웃 설계 절차</th></tr>
+<tr><td>1. 화면을 스케치한다(필요한 위젯과 대략적 위치)</td></tr>
+<tr><td>2. 영역(Frame)으로 나눈다(위쪽 입력부 / 가운데 버튼부 / 아래쪽 결과부)</td></tr>
+<tr><td>3. 영역마다 배치 방식을 고른다(한 줄 나열이면 pack, 정렬된 표 모양이면 grid)</td></tr>
+<tr><td>4. 코드로 만들고 실행 화면과 스케치를 비교한다(겹침·잘림이 있으면 sticky, padx 등 조정)</td></tr>
+</table>
+<table>
+<tr><th>배치 실수: 증상</th><th>원인</th><th>해결</th></tr>
+<tr><td>창이 비어 있다</td><td>pack()/grid() 호출을 빼먹음</td><td>위젯마다 배치 메소드 호출</td></tr>
+<tr><td>AttributeError: 'NoneType'</td><td>Label(...).pack() 을 한 줄로 써서 변수가 None</td><td>만들기와 배치를 두 줄로</td></tr>
+<tr><td>TclError … geometry manager</td><td>같은 부모에서 pack 과 grid 혼용</td><td>Frame 으로 영역을 나눔</td></tr>
+<tr><td>입력칸이 들쭉날쭉</td><td>grid 에서 sticky 미지정</td><td>sticky="w" 등 지정</td></tr>
+<tr><td>위젯이 일부만 보인다</td><td>geometry 가 작거나 expand/fill 부족</td><td>창 크기를 늘리거나 옵션 조정</td></tr>
+</table>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 39</span> 입력 양식이나 계산기 키패드처럼 행·열로 정렬된 화면에 가장 잘 맞는 배치 방식은?
+<ol class="ch" data-a="2"><li>pack</li><li>grid</li><li>place</li><li>mainloop</li></ol></summary>
+<div class="sol"><p class="ans">답: ② grid</p><p>해설: pack 은 위→아래/한 줄 나열, place 는 좌표 지정(그림 위 표시, 겹침).</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 12</span> 위젯을 행과 열의 격자에 배치하는 메소드의 이름은?</summary>
+<div class="sol"><p class="ans">답: <code>grid</code></p><p>해설: row, column 으로 위치를 지정한다(0부터).</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 40</span> <code>btn.grid(row=2, column=0, columnspan=2, sticky="we")</code> 에 대한 설명으로 옳은 것은?
+<ol class="ch" data-a="3"><li>2행 2열에 놓인다</li><li>세로로 두 칸을 합친다</li><li>셋째 줄의 첫째·둘째 칸을 합친 영역에 놓이고 칸의 가로를 꽉 채운다</li><li>칸의 위쪽(w)과 아래쪽(e)에 붙는다</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ 셋째 줄의 첫째·둘째 칸을 합친 영역에 놓이고 칸의 가로를 꽉 채운다</p><p>해설: row=2 는 0부터 세므로 셋째 줄. columnspan 은 열(가로) 합치기, 세로는 rowspan. w=서쪽, e=동쪽.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 13</span> grid 에서 위젯이 칸의 가로·세로를 모두 채우게 하는 sticky 값은?</summary>
+<div class="sol"><p class="ans">답: <code>"nsew"</code></p><p>해설: "w" 왼쪽 정렬, "we" 가로 꽉, "nsew" 가로·세로 모두.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 41</span> root 안에 이미 pack() 으로 배치한 위젯이 있는데, 다른 위젯을 root 에 grid() 로 배치하면?
+<ol class="ch" data-a="3"><li>둘 다 정상 배치된다</li><li>pack 이 무시된다</li><li>TclError 가 발생한다</li><li>아무 일도 없다</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ TclError 가 발생한다</p><p>해설: <code>cannot use geometry manager grid inside . which already has slaves managed by pack</code>. 반대 순서(grid 후 pack)도 TclError(실행 확인).</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 42</span> 다음 중 <b>TclError 가 발생하는</b> 코드는? (각각 새 root 에서 실행)
+<ol class="ch" data-a="4"><li><code>f = tk.Frame(root); f.pack(); tk.Label(f, text="a").grid(row=0, column=0)</code></li><li><code>tk.Label(root, text="a").pack(); tk.Label(root, text="b").place(x=10, y=10)</code></li><li><code>f1 = tk.Frame(root); f2 = tk.Frame(root); f1.pack(); f2.pack(); tk.Label(f1).grid(row=0, column=0); tk.Label(f2).pack()</code></li><li><code>f = tk.Frame(root); f.grid(row=0, column=0); tk.Label(root, text="a").pack()</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ④ <code>f = tk.Frame(root); f.grid(row=0, column=0); tk.Label(root, text="a").pack()</code></p><p>해설: ④ 는 같은 부모 root 의 자식 f(grid)와 Label(pack)이 섞였다 → TclError. ①③ 은 부모가 다르므로 정상, ② pack 과 place 는 함께 써도 오류가 나지 않는다(실행 확인). 시험의 핵심 규칙은 "같은 부모에서 pack 과 grid 를 섞지 않는다".</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 43</span> grid 옵션 중 위젯 <b>안쪽</b> 여백을 주어 위젯 자체를 크게 만드는 것은?
+<ol class="ch" data-a="1"><li><code>ipadx</code> / <code>ipady</code></li><li><code>padx</code> / <code>pady</code></li><li><code>sticky</code></li><li><code>columnspan</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ① <code>ipadx</code> / <code>ipady</code></p><p>해설: i = internal. padx/pady 는 바깥 여백.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">OX 11</span> place 의 좌표 기준은 부모 위젯의 왼쪽 위 모서리이며, 오른쪽이 +x, 아래쪽이 +y 이다.
+<ol class="ch ox" data-a="1"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: O</p><p>해설: 수학 좌표와 달리 아래로 갈수록 y 가 커진다. place 는 창 크기·글꼴이 바뀌면 겹치거나 잘리는 단점이 있다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 14</span> 다음 코드에서 ①의 padx/pady 와 ②의 padx/pady 는 각각 안쪽 여백인가, 바깥 여백인가?
+<pre><code>box = tk.LabelFrame(root, text="사이즈 선택", padx=10, pady=5)   # ①
+box.pack(padx=20, pady=15)                                      # ②</code></pre></summary>
+<div class="sol"><p class="ans">답: ① 안쪽 여백, ② 바깥 여백</p><p>해설: 위젯 생성 옵션의 padx/pady 는 위젯(영역) 안쪽, 배치 메소드의 padx/pady 는 바깥 여백.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 44</span> 제목 글자가 테두리에 붙은 영역을 만들어 위젯을 묶는 위젯은?
+<ol class="ch" data-a="4"><li>Frame</li><li>Label</li><li>Canvas</li><li>LabelFrame</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ LabelFrame</p><p>해설: <code>tk.LabelFrame(root, text="사이즈 선택")</code>. 제목 없는 상자는 Frame.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 45</span> grid 로 '이름'과 '전화번호(숫자만)' Label 을 0열에 위아래로 놓았더니 '이름'이 칸 가운데에 떠서 들쭉날쭉하다. 원인과 해결로 옳은 것은?
+<ol class="ch" data-a="2"><li>pack 과 혼용했기 때문 → Frame 으로 분리</li><li>열 너비가 가장 긴 위젯에 맞춰지고 기본은 가운데 정렬이기 때문 → <code>sticky="w"</code></li><li>row 를 1부터 시작했기 때문 → row=0 부터</li><li>geometry 가 작기 때문 → 창 크기 늘리기</li></ol></summary>
+<div class="sol"><p class="ans">답: ② 열 너비가 가장 긴 위젯에 맞춰지고 기본은 가운데 정렬이기 때문 → <code>sticky="w"</code></p><p>해설: 첫째 열의 너비는 '전화번호(숫자만)'에 맞춰지고, sticky 가 없으면 '이름'은 그 칸 가운데에 놓인다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 4</span> 다음 코드는 실행하면 TclError 가 난다. 이유를 쓰고, 제목 Label 은 pack 으로 두고 ID/PW 입력줄은 grid 로 정렬되도록 Frame 을 써서 고치시오.
+<pre><code>tk.Label(root, text="회원가입").pack()
+tk.Label(root, text="ID").grid(row=0, column=0)
+tk.Entry(root).grid(row=0, column=1)
+tk.Label(root, text="PW").grid(row=1, column=0)
+tk.Entry(root, show="*").grid(row=1, column=1)</code></pre></summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><p>같은 부모 root 안에서 pack 과 grid 를 섞어 썼기 때문이다. 입력줄을 Frame 에 담아 부모를 다르게 한다.</p><pre><code>tk.Label(root, text="회원가입").pack()
+form = tk.Frame(root)
+form.pack(padx=10, pady=10)
+tk.Label(form, text="ID").grid(row=0, column=0, sticky="w")
+tk.Entry(form).grid(row=0, column=1)
+tk.Label(form, text="PW").grid(row=1, column=0, sticky="w")
+tk.Entry(form, show="*").grid(row=1, column=1)</code></pre><ul><li>원인: 같은 부모에서 pack/grid 혼용</li><li>root 의 자식(Label, form)은 pack 만</li><li>grid 위젯들의 부모를 form 으로 (실행 확인: 오류 없음)</li></ul></div></details>
+
+<h3 id="w10-select" data-star>10-10) 선택 위젯: Checkbutton 과 Radiobutton</h3>
+<table>
+<tr><th></th><th>Checkbutton (체크 상자)</th><th>Radiobutton (라디오 버튼)</th></tr>
+<tr><td>선택 방식</td><td>각각 <b>독립</b>적으로 켜고 끈다</td><td>같은 그룹에서 <b>하나만</b> 선택</td></tr>
+<tr><td>연결 변수</td><td>위젯마다 BooleanVar(또는 IntVar)</td><td>그룹이 <b>하나의 변수를 공유</b>(StringVar / IntVar)</td></tr>
+<tr><td>변수의 값</td><td>True / False</td><td>선택된 버튼의 <b>value</b></td></tr>
+<tr><td>예</td><td>옵션 선택, 약관 동의, 취미(복수)</td><td>사이즈, 성별, 학점 구분</td></tr>
+</table>
+<p>공통 원리: 위젯과 변수가 <code>variable=</code> 로 연결되어 있어 화면에서 클릭하면 변수값이 바뀌고, 변수값을 바꾸면 화면도 바뀐다. 선택 위젯에는 get 메소드가 없으므로 variable 이 꼭 필요하다.</p>
+<pre><code>hobby1 = tk.BooleanVar()               # 기본값 False → 체크 안 된 상태
+hobby2 = tk.BooleanVar(value=True)     # 처음부터 체크된 상태
+c1 = tk.Checkbutton(root, text="독서", variable=hobby1)
+c2 = tk.Checkbutton(root, text="운동", variable=hobby2)
+c1.pack(anchor="w", padx=40, pady=4)
+c2.pack(anchor="w", padx=40, pady=4)
+print(hobby1.get(), hobby2.get())      # mainloop 전이므로 초기값</code></pre>
+<pre class="out">False True</pre>
+<p>체크 상태를 읽는 시점: 시작 False → 클릭 True → 다시 클릭 False → 다시 클릭 True. <code>Checkbutton(command=f)</code> 는 클릭할 때마다 f 를 호출하며, 이때 get() 은 <b>이미 바뀐 값</b>이다(연속 3번 클릭 → [True, False, True]).</p>
+<pre><code>grade = tk.StringVar(value="A")        # 그룹이 공유하는 변수, 처음에 "A" 선택
+for g in ("A", "B", "C"):
+    rb = tk.Radiobutton(root, text=g + " 학점",
+                        variable=grade, value=g)
+    rb.pack(anchor="w", padx=40, pady=2)
+print(grade.get())                     # A</code></pre>
+<table>
+<tr><th>사용자 동작</th><th>grade 의 값</th><th>선택 상태(A/B/C)</th></tr>
+<tr><td>시작</td><td>"A"</td><td>●○○</td></tr>
+<tr><td>B 클릭</td><td>"B"</td><td>○●○</td></tr>
+<tr><td>C 클릭</td><td>"C"</td><td>○○●</td></tr>
+<tr><td><code>grade.set("A")</code></td><td>"A"</td><td>●○○ (코드로도 바꿀 수 있다)</td></tr>
+</table>
+<p>원리: 각 Radiobutton 은 <b>자신의 value 와 변수값을 비교</b>해 같으면 선택 모양, 다르면 해제 모양. 변수가 하나이므로 동시에 선택되는 버튼은 하나뿐(value 가 서로 다를 때). <b>text('A 학점')는 화면용, value('A')는 프로그램용</b>으로 별개다.</p>
+<table>
+<tr><th>Radiobutton 점검 항목</th><th>올바른 상태</th></tr>
+<tr><td>variable= 에 같은 변수 객체를 넘겼는가?</td><td>한 그룹 = 변수 하나 (버튼마다 StringVar() 를 새로 만들면 서로 다른 그룹 → 여러 개 동시 선택)</td></tr>
+<tr><td>value= 가 버튼마다 다른가?</td><td>서로 다른 값 (모두 value="X" 면 변수가 "X" 일 때 모두 선택 모양 → 구분 불가)</td></tr>
+<tr><td>변수의 초기값이 value 중 하나인가?</td><td>초기 선택이 정해짐</td></tr>
+</table>
+<table>
+<tr><th>상황</th><th>알맞은 위젯</th><th>이유</th></tr>
+<tr><td>커피 사이즈(S/M/L) 중 하나</td><td>Radiobutton</td><td>택일(배타적 선택)</td></tr>
+<tr><td>커피 옵션(샷 추가, 휘핑)</td><td>Checkbutton</td><td>각각 독립, 동시에 선택 가능</td></tr>
+<tr><td>이용 약관에 동의</td><td>Checkbutton</td><td>켜짐/꺼짐 두 상태</td></tr>
+<tr><td>성별 선택</td><td>Radiobutton</td><td>택일</td></tr>
+<tr><td>취미 고르기(복수 선택)</td><td>Checkbutton</td><td>복수 선택 가능</td></tr>
+</table>
+<div class="box tip"><div class="lbl">시험 포인트</div>
+기억법: <b>체크는 여러 개(독립), 라디오는 하나(택일)</b>. Radiobutton 에서 반드시 같아야 하는 것은 <b>variable</b>, 달라야 하는 것은 <b>value</b>. <code>if self.shot:</code> 처럼 변수 객체 자체를 조건에 쓰면 항상 참 → <code>if self.shot.get():</code>.</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 46</span> Radiobutton 여러 개 중 하나만 선택되게 하려면 반드시 <b>같아야</b> 하는 것은?
+<ol class="ch" data-a="3"><li>text</li><li>value</li><li>variable</li><li>command</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ variable</p><p>해설: 같은 variable 을 공유하고 value 는 서로 <b>달라야</b> 한다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 47</span> <code>tk.BooleanVar()</code> 를 만들고 바로 <code>get()</code> 했을 때의 값은?
+<ol class="ch" data-a="3"><li>0</li><li>None</li><li>False</li><li>""</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ False</p><p>해설: BooleanVar 의 기본값은 False. 처음부터 체크하려면 <code>BooleanVar(value=True)</code>.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 15</span> Checkbutton 의 켜짐/꺼짐 상태(True/False)를 저장하는 tkinter 변수 클래스 이름은?</summary>
+<div class="sol"><p class="ans">답: <code>BooleanVar</code></p><p>해설: IntVar 로 연결하면 켜짐 1, 꺼짐 0.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 48</span> 다음 코드의 출력은?
+<pre><code>hobby1 = tk.BooleanVar()
+hobby2 = tk.BooleanVar(value=True)
+c1 = tk.Checkbutton(root, text="독서", variable=hobby1)
+c2 = tk.Checkbutton(root, text="운동", variable=hobby2)
+c1.pack(); c2.pack()
+print(hobby1.get(), hobby2.get())
+root.mainloop()</code></pre>
+<ol class="ch" data-a="2"><li>True True</li><li>False True</li><li>0 1</li><li>창에서 체크한 대로 출력된다</li></ol></summary>
+<div class="sol"><p class="ans">답: ② False True</p><p>해설: print 는 mainloop() 이전, 창이 뜨기 전에 실행되므로 초기값이 출력된다. BooleanVar 의 get() 은 0/1 이 아니라 False/True.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 16</span> BooleanVar shot 에 연결된 Checkbutton 에 <code>command=lambda: print(shot.get())</code> 를 등록했다. 처음(체크 안 됨) 상태에서 체크 상자를 연속 3번 클릭하면 출력되는 세 값은?</summary>
+<div class="sol"><p class="ans">답: <code>True</code>, <code>False</code>, <code>True</code></p><p>해설: command 가 호출될 때 get() 은 이미 바뀐 값이다(슬라이드 실행 확인 결과와 동일, 직접 실행 확인).</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 49</span> 위젯 선택이 알맞지 <b>않은</b> 것은?
+<ol class="ch" data-a="4"><li>커피 사이즈 S/M/L 중 하나 - Radiobutton</li><li>샷 추가, 휘핑 등 옵션 - Checkbutton</li><li>취미 여러 개 고르기 - Checkbutton</li><li>이용 약관 동의 - Radiobutton</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ 이용 약관 동의 - Radiobutton</p><p>해설: 약관 동의는 켜짐/꺼짐 두 상태라 Checkbutton. 택일은 Radiobutton, 독립·복수 선택은 Checkbutton.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 17</span> 학점 A/B/C 중 하나를 고르는 라디오 버튼을 반복문으로 만든다. 빈칸에 들어갈 코드는?
+<pre><code>grade = tk.StringVar(value="A")
+for g in ("A", "B", "C"):
+    rb = tk.Radiobutton(root, text=g + " 학점",
+                        variable=______, value=______)
+    rb.pack(anchor="w")</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>grade</code>, <code>g</code></p><p>해설: 세 버튼이 같은 변수 grade 를 공유하고, value 는 버튼마다 다른 g. text 에 넣은 " 학점"은 화면용일 뿐 value 와 별개.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 12</span> Radiobutton 의 text 가 "A 학점" 이면 그 버튼을 선택했을 때 변수에는 "A 학점" 이 저장된다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: 변수에는 <b>value</b> 가 저장된다. text 는 화면용, value 는 프로그램용으로 별개다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 50</span> 다음처럼 사이즈 라디오 버튼을 만들었을 때 화면에서 일어나는 일은?
+<pre><code>for s in ("S", "M", "L"):
+    tk.Radiobutton(root, text=s, variable=tk.StringVar(), value=s).pack()</code></pre>
+<ol class="ch" data-a="1"><li>버튼마다 변수가 따로라 서로 다른 그룹이 되어 여러 개가 동시에 선택될 수 있다</li><li>정상적으로 하나만 선택된다</li><li>모든 버튼이 항상 함께 선택된다</li><li>TclError 가 발생한다</li></ol></summary>
+<div class="sol"><p class="ans">답: ① 버튼마다 변수가 따로라 서로 다른 그룹이 되어 여러 개가 동시에 선택될 수 있다</p><p>해설: 한 그룹 = 변수 하나. StringVar 를 반복문 밖에서 한 번만 만들어 공유해야 한다(예제4 실수 표).</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 51</span> <code>grade = tk.StringVar(value="A")</code> 로 A/B/C 라디오 버튼(value 는 각각 "A", "B", "C")을 만든 뒤 다음을 실행했다. 옳은 설명은?
+<pre><code>grade.set("Z")
+print(grade.get())</code></pre>
+<ol class="ch" data-a="3"><li>ValueError 가 발생한다</li><li>A 가 출력되고 A 가 선택된 상태로 남는다</li><li>Z 가 출력되고, value 가 "Z" 인 버튼이 없으므로 어떤 버튼도 선택된 모양이 아니다</li><li>Z 가 출력되고 세 버튼이 모두 선택된 모양이 된다</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ Z 가 출력되고, value 가 "Z" 인 버튼이 없으므로 어떤 버튼도 선택된 모양이 아니다</p><p>해설: 각 Radiobutton 은 자기 value 와 변수값을 비교해 같을 때만 선택 모양이 된다. 변수에는 아무 문자열이나 넣을 수 있다(실행 확인: Z 출력).</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 5</span> Checkbutton 과 Radiobutton 의 차이를 선택 방식과 연결 변수의 관점에서 설명하시오.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><p>Checkbutton 은 각각 독립적으로 켜고 끌 수 있어 여러 개를 동시에 선택할 수 있고, 위젯마다 BooleanVar 등 별도 변수를 연결하며 값은 True/False 이다. Radiobutton 은 같은 그룹에서 하나만 선택되며, 그룹의 버튼들이 하나의 변수를 공유하고 버튼마다 value 가 달라 변수에는 선택된 버튼의 value 가 들어간다.</p><ul><li>체크: 독립·복수 선택, 위젯마다 변수(BooleanVar)</li><li>라디오: 택일, 변수 하나 공유, value 로 구분</li></ul></div></details>
+
+<h3 id="w10-class" data-star>10-11) 클래스로 만드는 GUI</h3>
+<table>
+<tr><th></th><th>함수와 전역 변수 방식</th><th>클래스 방식</th></tr>
+<tr><td>위젯·변수</td><td>전역으로 흩어짐</td><td><code>self.xxx</code> 로 객체에 묶임</td></tr>
+<tr><td>값 공유</td><td>콜백에서 <code>global</code> 선언 필요</td><td>메소드끼리 self 로 공유</td></tr>
+<tr><td>규모가 커지면</td><td>이름 충돌 위험</td><td>기능별 메소드로 나눠 읽기 쉬움</td></tr>
+</table>
+<p>콜백이 위젯을 바꾸려면 → 위젯을 <code>self.label</code> 에 저장해 두고 <code>self.label.config(...)</code>. 콜백끼리 값을 공유하려면 → <code>self.count</code> 같은 속성에 저장.</p>
+<pre><code>import tkinter as tk
+
+class App:
+    def __init__(self, root):
+        self.root = root          # 1. 창 저장 (가장 먼저!)
+        self.count = 0            # 2. 상태 변수
+        self.setwindow()          # 3. 창 설정
+        self.makelabel()          # 4. 위젯 만들기
+        self.makebutton()
+
+    def setwindow(self): ...
+    def makelabel(self): ...
+    def makebutton(self): ...
+    def onclick(self): ...        # 콜백
+
+def main():
+    root = tk.Tk()
+    app = App(root)               # __init__ 자동 실행 → 창·변수·위젯 준비
+    root.mainloop()               # 이벤트 대기 → 클릭 시 onclick 호출</code></pre>
+<table>
+<tr><th>접두어</th><th>역할</th><th>예</th></tr>
+<tr><td><code>set…</code></td><td>창 설정</td><td>setwindow</td></tr>
+<tr><td><code>make…</code></td><td>위젯을 만들고 배치</td><td>makelabel makebutton makeentry</td></tr>
+<tr><td><code>on…</code> / 동작 이름</td><td>이벤트(콜백) 처리</td><td>onclick greet clear order</td></tr>
+<tr><td><code>calc…</code></td><td>계산만 하고 값을 반환</td><td>calcprice calculate</td></tr>
+</table>
+<p>모든 메소드 첫 줄에 <code># 이 함수는 … 함수입니다.</code> 설명 주석. 실습용 파일에는 이 주석과 <code># here todo</code> 만 남는다.</p>
+<table>
+<tr><th>메소드를 나누는 기준</th><th>나쁜 예</th><th>좋은 예</th></tr>
+<tr><td>위젯 종류별로</td><td>makeall() 에 모든 위젯 생성</td><td>makeentry makebuttons makeresult</td></tr>
+<tr><td>화면 만들기와 동작</td><td>버튼 생성과 계산을 한 메소드에</td><td>makebuttons / calculate 분리</td></tr>
+<tr><td>계산과 출력</td><td>계산하고 Label 까지 한 번에</td><td>calcprice(반환) + order(출력)</td></tr>
+<tr><td>중복</td><td>버튼마다 같은 코드를 복사</td><td>공통 부분을 한 메소드로(calculate(op))</td></tr>
+</table>
+<p>계산 메소드가 값을 반환하면 GUI 없이도 시험할 수 있다(예제4 calcprice).</p>
+<div class="box def"><div class="lbl">자주 나는 클래스 오류 3가지</div>
+<b>① __init__ 순서</b>: <code>self.makelabel()</code> 을 <code>self.root = root</code> 보다 먼저 호출 → makelabel 안에서 self.root 를 읽지 못해 <code>AttributeError: 'A' object has no attribute 'root'</code>. 해결: <code>self.root = root</code> 를 가장 먼저.<br>
+<b>② self 없는 지역 변수</b>: makelabel 에서 <code>label = tk.Label(...)</code>(지역 변수, 메소드가 끝나면 사라짐) → onclick 에서 <code>label.config</code> 시 <code>NameError: name 'label' is not defined</code>. 해결: <code>self.label</code>(객체가 있는 동안 유지).<br>
+<b>③ 바운드 메소드</b>: <code>command=self.onclick</code> 의 self.onclick 에는 객체 self 가 이미 묶여 있다(<code>a.onclick.__self__ is a</code> → True). 그래서 tkinter 가 인자 없이 onclick() 처럼 호출해도 self 가 전달된다. <code>command=onclick</code> 처럼 self. 를 빼면 <code>NameError: name 'onclick' is not defined</code>. 괄호 규칙은 같다: <code>command=self.onclick</code>(O), <code>command=self.onclick()</code>(X).</div>
+<pre><code>class MyApp(tk.Tk):               # Tk 를 상속
+    def __init__(self):
+        super().__init__()        # 먼저 호출 (빼먹으면 self.title 에서 RecursionError)
+        self.title("상속으로 만든 창")
+        self.geometry("300x110")
+        self.label = tk.Label(self, text="MyApp")   # 부모 = self (자기 자신이 창)
+        self.label.pack(pady=30)
+
+def main():
+    app = MyApp()
+    app.mainloop()
+
+if __name__ == "__main__":
+    main()</code></pre>
+<table>
+<tr><th></th><th>포함(이 수업의 기본)</th><th>상속</th></tr>
+<tr><td>창 만들기</td><td><code>root = tk.Tk()</code> 를 밖에서 만들어 전달</td><td>클래스가 tk.Tk 를 상속하여 스스로 창이 됨</td></tr>
+<tr><td>창 접근</td><td><code>self.root.title(...)</code></td><td><code>self.title(...)</code></td></tr>
+<tr><td>필수 코드</td><td><code>self.root = root</code></td><td><code>super().__init__()</code></td></tr>
+<tr><td>장점</td><td>이해하기 쉽고 Frame 등에도 재사용</td><td>코드가 짧음</td></tr>
+</table>
+<pre><code>class CafeOrder:
+    PRICES = {"S": 3000, "M": 3500, "L": 4000}   # 클래스 변수 (상수 → 대문자)
+    OPTION_PRICE = 500
+    def __init__(self, root):
+        self.size = tk.StringVar(value="M")      # 인스턴스 변수</code></pre>
+<table>
+<tr><th></th><th>정의 위치</th><th>접근</th><th>용도</th></tr>
+<tr><td>클래스 변수</td><td>메소드 밖(클래스 안)</td><td><code>self.PRICES</code> 또는 <code>CafeOrder.PRICES</code></td><td>모든 객체가 공유하는 상수</td></tr>
+<tr><td>인스턴스 변수</td><td><code>__init__</code> 안 <code>self.xxx = …</code></td><td><code>self.size</code></td><td>객체마다 다른 상태</td></tr>
+</table>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 52</span> 다음 클래스로 <code>A(root)</code> 를 실행하면?
+<pre><code>class A:
+    def __init__(self, root):
+        self.makelabel()
+        self.root = root
+    def makelabel(self):
+        tk.Label(self.root, text="x").pack()</code></pre>
+<ol class="ch" data-a="3"><li>정상적으로 Label 이 보인다</li><li>NameError: name 'root' is not defined</li><li>AttributeError: 'A' object has no attribute 'root'</li><li>TclError</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ AttributeError: 'A' object has no attribute 'root'</p><p>해설: makelabel 이 먼저 실행되어 아직 저장되지 않은 self.root 를 읽는다(실행 확인). 객체 속성이 없을 때는 NameError 가 아니라 AttributeError. 해결: <code>self.root = root</code> 를 가장 먼저.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 53</span> 다음 코드에서 버튼을 눌러 onclick 이 호출되면?
+<pre><code>def makelabel(self):
+    label = tk.Label(self.root, text="x")
+    label.pack()
+
+def onclick(self):
+    label.config(text="y")</code></pre>
+<ol class="ch" data-a="1"><li>NameError: name 'label' is not defined</li><li>AttributeError: 'NoneType' object has no attribute 'config'</li><li>Label 이 y 로 바뀐다</li><li>UnboundLocalError</li></ol></summary>
+<div class="sol"><p class="ans">답: ① NameError: name 'label' is not defined</p><p>해설: makelabel 의 label 은 지역 변수라 메소드가 끝나면 사라진다(실행 확인). <code>self.label</code> 에 저장하고 <code>self.label.config(...)</code> 로 써야 한다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 54</span> 이 수업의 메소드 이름 규칙에서 <code>make…</code> 접두어 메소드의 역할은?
+<ol class="ch" data-a="2"><li>창 제목·크기 설정</li><li>위젯을 만들고 배치</li><li>이벤트(콜백) 처리</li><li>계산만 하고 값을 반환</li></ol></summary>
+<div class="sol"><p class="ans">답: ② 위젯을 만들고 배치</p><p>해설: set…(setwindow) 창 설정, on…/동작 이름(onclick, greet, order) 콜백, calc…(calcprice) 계산 후 반환.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 18</span> 클래스 안에서 객체 자신을 가리키는 첫 번째 매개변수의 (관례적) 이름은?</summary>
+<div class="sol"><p class="ans">답: <code>self</code></p><p>해설: 메소드를 호출할 때 자동으로 전달된다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 13</span> <code>command=self.onclick</code> 으로 등록하면 tkinter 가 인자 없이 호출해도 onclick 의 self 매개변수에 객체가 전달된다.
+<ol class="ch ox" data-a="1"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: O</p><p>해설: self.onclick 은 객체가 이미 묶인 <b>바운드 메소드</b>다(<code>a.onclick.__self__ is a</code> → True, 실행 확인).</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 55</span> 클래스의 __init__ 안에서 <code>tk.Button(root, text="클릭", command=onclick)</code> 처럼 <code>self.</code> 를 빼고 썼다. onclick 은 같은 클래스의 메소드이다. 결과는?
+<ol class="ch" data-a="4"><li>정상 동작한다</li><li>버튼을 누를 때 TypeError</li><li>버튼을 누를 때 AttributeError</li><li>버튼을 만들 때 NameError: name 'onclick' is not defined</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ 버튼을 만들 때 NameError: name 'onclick' is not defined</p><p>해설: 메소드는 클래스 안에 있으므로 이름만으로는 찾을 수 없다. 버튼을 만드는 시점에 이름을 찾으므로 그때 오류(실행 확인).</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 56</span> 다음 코드로 <code>MyApp()</code> 을 실행하면?
+<pre><code>class MyApp(tk.Tk):
+    def __init__(self):
+        self.title("상속으로 만든 창")</code></pre>
+<ol class="ch" data-a="2"><li>제목이 '상속으로 만든 창'인 창이 열린다</li><li>RecursionError: maximum recursion depth exceeded</li><li>NameError: name 'title' is not defined</li><li>TypeError: __init__() missing 1 required positional argument</li></ol></summary>
+<div class="sol"><p class="ans">답: ② RecursionError: maximum recursion depth exceeded</p><p>해설: Tk 를 상속할 때 <code>super().__init__()</code> 를 먼저 호출하지 않으면 self.title(...) 에서 RecursionError(슬라이드·직접 실행 확인).</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 19</span> tk.Tk 를 상속하는 방식에서 <code>__init__</code> 의 첫 줄에 반드시 써야 하는 코드는?</summary>
+<div class="sol"><p class="ans">답: <code>super().__init__()</code></p><p>해설: 포함 방식의 필수 코드는 <code>self.root = root</code>.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 57</span> 포함 방식과 상속 방식의 비교로 옳지 <b>않은</b> 것은?
+<ol class="ch" data-a="3"><li>포함 방식은 root = tk.Tk() 를 밖에서 만들어 전달한다</li><li>상속 방식에서는 self.title(...) 처럼 창 메소드를 직접 쓴다</li><li>포함 방식에서는 self.title(...) 로 창 제목을 바꾼다</li><li>상속 방식은 코드가 짧고, 포함 방식은 이해하기 쉽고 Frame 등에도 재사용할 수 있다</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ 포함 방식에서는 self.title(...) 로 창 제목을 바꾼다</p><p>해설: 포함 방식은 창이 self.root 에 저장되어 있으므로 <code>self.root.title(...)</code>. self.title 은 클래스 자체가 창인 상속 방식.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 58</span> 다음 CafeOrder 클래스에서 클래스 변수인 것은?
+<pre><code>class CafeOrder:
+    PRICES = {"S": 3000, "M": 3500, "L": 4000}
+    def __init__(self, root):
+        self.root = root
+        self.size = tk.StringVar(value="M")
+        self.shot = tk.BooleanVar(value=False)</code></pre>
+<ol class="ch" data-a="1"><li>PRICES</li><li>self.root</li><li>self.size</li><li>self.shot</li></ol></summary>
+<div class="sol"><p class="ans">답: ① PRICES</p><p>해설: 메소드 밖(클래스 안)에 정의된 것이 클래스 변수(모든 객체가 공유하는 상수, 대문자 관례). __init__ 안의 self.xxx 는 인스턴스 변수.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 6</span> GUI 프로그램을 함수와 전역 변수 대신 클래스로 만드는 이유를 두 가지 이상 쓰시오. (콜백이 위젯을 바꾸는 방법, 콜백끼리 값을 공유하는 방법을 포함)</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><p>전역 방식은 위젯·변수가 흩어지고 콜백에서 global 선언이 필요하며 프로그램이 커지면 이름 충돌 위험이 있다. 클래스 방식은 위젯을 self.label 처럼 속성에 저장해 두고 콜백에서 self.label.config(...) 로 바꿀 수 있고, self.count 같은 속성으로 메소드끼리 값을 공유하며, 기능별 메소드(makeXXX, onclick)로 나눠 읽기 쉽다.</p><ul><li>self.xxx 로 위젯·변수를 객체에 묶음 (global 불필요)</li><li>콜백 간 값 공유: self 속성</li><li>기능별 메소드 분리, 이름 충돌 감소</li></ul></div></details>
+
+<h3 id="w10-ex" data-star>10-12) 예제 1~4 와 실습 빈칸 (here todo)</h3>
+<table>
+<tr><th>예제</th><th>파일</th><th>핵심</th><th>실습 빈칸(here todo)</th></tr>
+<tr><td>1 첫 번째 창</td><td>Chapter10_1_FirstWindow</td><td>Label + Button, self.count 누적</td><td>makelabel, makebutton, onclick</td></tr>
+<tr><td>2 인사</td><td>Chapter10_2_GreetEntry</td><td>Entry + StringVar 2개(name, message), Frame 두 줄</td><td>makebuttons, greet, clear</td></tr>
+<tr><td>3 계산기</td><td>Chapter10_3_Calculator</td><td>grid + 예외처리, calculate(op) 로 중복 제거</td><td>makebuttons, calculate</td></tr>
+<tr><td>4 카페 주문</td><td>Chapter10_4_CafeOrder</td><td>Radiobutton + Checkbutton + LabelFrame, PRICES</td><td>makesize, calcprice, order</td></tr>
+</table>
+<p><b>예제1</b> (제목 "첫 번째 tkinter 창", 320x160, resizable(False, False)):</p>
+<pre><code>def makelabel(self):
+    self.label = tk.Label(self.root, text="버튼을 눌러 보세요",
+                          font=("맑은 고딕", 14), fg="navy")
+    self.label.pack(pady=20)              # 만들기와 배치를 두 줄로
+
+def makebutton(self):
+    self.button = tk.Button(self.root, text="클릭!", width=10,
+                            command=self.onclick)   # 괄호 없음
+    self.button.pack()
+
+def onclick(self):
+    self.count += 1
+    self.label.config(text=f"{self.count}번 눌렀습니다")</code></pre>
+<p>추적: 0(시작) "버튼을 눌러 보세요" → 1 "1번 눌렀습니다" → 2 → 3 "3번 눌렀습니다". count 가 속성이라 누적된다(지역 변수였다면 항상 1). 각 메소드의 <code>pass</code> 는 비어 있는 메소드가 오류를 내지 않게 둔 것으로, 코드를 채운 뒤 지워도 된다.</p>
+<p><b>예제2</b> (제목 "인사 프로그램", 340x190): <code>self.name</code>(Entry 의 textvariable), <code>self.message</code>(결과 Label 의 textvariable) 를 <b>위젯보다 먼저</b> 만든다. 입력줄 Frame(pack(pady=15)) 안에 "이름:" Label 과 Entry(width=18)를 side="left", <code>self.entry.focus()</code>.</p>
+<pre><code>def makebuttons(self):
+    frame = tk.Frame(self.root)
+    frame.pack()
+    tk.Button(frame, text="인사하기", command=self.greet).pack(side="left", padx=5)
+    tk.Button(frame, text="지우기", command=self.clear).pack(side="left", padx=5)
+
+def makeresult(self):
+    tk.Label(self.root, textvariable=self.message,
+             font=("맑은 고딕", 13), fg="darkgreen").pack(pady=15)
+
+def greet(self):
+    name = self.name.get().strip()        # 앞뒤 공백 제거
+    if name == "":
+        self.message.set("이름을 입력하세요")
+    else:
+        self.message.set(f"안녕하세요, {name}님!")
+
+def clear(self):
+    self.name.set("")
+    self.message.set("")
+    self.entry.focus()                    # 커서를 입력칸으로</code></pre>
+<p><b>예제3</b> (제목 "간단 계산기", 300x210): 0행 수1 Label + self.entry1, 1행 수2 Label + self.entry2(모두 grid, padx=10, pady=8), 2행 버튼 Frame(columnspan=2), 3행 결과 Label self.result(columnspan=2, 처음 글자 "결과:").</p>
+<pre><code>def makebuttons(self):
+    frame = tk.Frame(self.root)
+    frame.grid(row=2, column=0, columnspan=2, pady=8)
+    tk.Button(frame, text="+", width=4, command=self.add).grid(row=0, column=0, padx=3)
+    tk.Button(frame, text="-", width=4, command=self.sub).grid(row=0, column=1, padx=3)
+    tk.Button(frame, text="×", width=4, command=self.mul).grid(row=0, column=2, padx=3)
+    tk.Button(frame, text="÷", width=4, command=self.div).grid(row=0, column=3, padx=3)
+
+def add(self):
+    self.calculate("+")       # sub → "-", mul → "*", div → "/"
+                              # 콜백은 인자를 받지 못하므로 연산 기호만 넘기는 메소드를 둔다(람다는 13주차)
+def calculate(self, op):
+    try:
+        a = float(self.entry1.get())
+        b = float(self.entry2.get())
+        if op == "+":
+            value = a + b
+        elif op == "-":
+            value = a - b
+        elif op == "*":
+            value = a * b
+        else:
+            value = a / b
+        self.result.config(text=f"결과: {value:.10g}")    # 유효숫자 10자리, 12/4 → 3
+    except ValueError:
+        self.result.config(text="숫자를 입력하세요")
+    except ZeroDivisionError:
+        self.result.config(text="0으로 나눌 수 없습니다")</code></pre>
+<table>
+<tr><th>수1</th><th>수2</th><th>버튼</th><th>경로</th><th>화면 결과</th></tr>
+<tr><td>12</td><td>4</td><td>+ / - / × / ÷</td><td>try 정상</td><td>결과: 16 / 8 / 48 / 3</td></tr>
+<tr><td>12</td><td>0</td><td>÷</td><td>a / b 에서 ZeroDivisionError</td><td>0으로 나눌 수 없습니다</td></tr>
+<tr><td>abc</td><td>0</td><td>+</td><td>float("abc") 에서 ValueError</td><td>숫자를 입력하세요</td></tr>
+</table>
+<p>abc ÷ 0 이어도 첫 줄 float("abc") 에서 ValueError 가 먼저 발생한다. 예외는 먼저 발생한 한 개만 처리된다. root 의 자식은 모두 grid(버튼 Frame 도 grid), 버튼 Frame 안에서도 grid.</p>
+<p><b>예제4</b> (제목 "카페 주문", 440x330): S/M/L 3,000/3,500/4,000원, 옵션 하나 +500원. self.size = StringVar(value="M") (Radiobutton 3개 공유), self.shot·self.whip = BooleanVar(value=False). 모든 위젯이 root 의 자식이므로 pack 만 사용.</p>
+<pre><code>def makesize(self):
+    box = tk.LabelFrame(self.root, text="사이즈 선택", padx=10, pady=5)
+    box.pack(fill="x", padx=15, pady=8)
+    for key in self.PRICES:                         # 딕셔너리 반복 → "S", "M", "L"
+        tk.Radiobutton(box, text=f"{key} ({self.PRICES[key]:,}원)",   # :, 천 단위 쉼표
+                       variable=self.size, value=key).pack(side="left", padx=5)
+
+def makeoption(self):
+    box = tk.LabelFrame(self.root, text="옵션 선택", padx=10, pady=5)
+    box.pack(fill="x", padx=15, pady=8)
+    tk.Checkbutton(box, text="샷 추가(+500원)", variable=self.shot).pack(anchor="w")
+    tk.Checkbutton(box, text="휘핑크림(+500원)", variable=self.whip).pack(anchor="w")
+
+def makeorder(self):
+    tk.Button(self.root, text="주문하기", width=12, command=self.order).pack(pady=8)
+    self.result = tk.Label(self.root, text="", font=("맑은 고딕", 12), fg="navy")
+    self.result.pack()
+
+def calcprice(self):
+    price = self.PRICES[self.size.get()]
+    if self.shot.get():
+        price += self.OPTION_PRICE
+    if self.whip.get():
+        price += self.OPTION_PRICE
+    return price
+
+def order(self):
+    options = []
+    if self.shot.get():
+        options.append("샷 추가")
+    if self.whip.get():
+        options.append("휘핑")
+    text = f"{self.size.get()} 사이즈"
+    if options:
+        text += " + " + ", ".join(options)
+    self.result.config(text=f"{text}\n합계: {self.calcprice():,}원")</code></pre>
+<table>
+<tr><th>선택 상태</th><th>size.get()</th><th>shot / whip</th><th>계산</th><th>화면</th></tr>
+<tr><td>처음(옵션 없음)</td><td>"M"</td><td>False / False</td><td>3500</td><td>M 사이즈 / 합계: 3,500원</td></tr>
+<tr><td>M + 샷 + 휘핑</td><td>"M"</td><td>True / True</td><td>3500+500+500</td><td>M 사이즈 + 샷 추가, 휘핑 / 합계: 4,500원</td></tr>
+<tr><td>L 만</td><td>"L"</td><td>False / False</td><td>4000</td><td>L 사이즈 / 합계: 4,000원</td></tr>
+<tr><td>S + 휘핑</td><td>"S"</td><td>False / True</td><td>3000+500</td><td>S 사이즈 + 휘핑 / 합계: 3,500원</td></tr>
+</table>
+<table>
+<tr><th>예제 실수</th><th>증상</th><th>해결</th></tr>
+<tr><td><code>command=self.onclick()</code></td><td>누르기 전에 한 번 실행, 이후 클릭 무반응</td><td>괄호 제거</td></tr>
+<tr><td><code>self.label = tk.Label(...).pack()</code></td><td>AttributeError: 'NoneType' …</td><td>두 줄로 분리</td></tr>
+<tr><td><code>count = 0</code> (self 없음)</td><td>onclick 에서 count 를 읽으면 오류</td><td>self.count 로 저장</td></tr>
+<tr><td><code>entry1.get() + entry2.get()</code></td><td>"12" + "4" → "124"</td><td>float() 로 변환</td></tr>
+<tr><td>try-except 없음</td><td>문자 입력 시 콘솔에 Exception in Tkinter callback, 창은 그대로, 결과 불변</td><td>except ValueError 추가</td></tr>
+<tr><td>버튼마다 StringVar() 새로 만듦</td><td>사이즈가 여러 개 동시 선택</td><td>self.size 하나를 공유</td></tr>
+<tr><td><code>self.PRICES[self.size]</code></td><td>변수 객체는 딕셔너리 키가 될 수 없음 → TypeError</td><td><code>self.size.get()</code></td></tr>
+<tr><td><code>if self.shot:</code></td><td>BooleanVar 객체 자체는 항상 참</td><td><code>if self.shot.get():</code></td></tr>
+</table>
+<div class="box tip"><div class="lbl">도전과제 (서술·코드 작성 후보)</div>
+예제1: [초기화] 버튼으로 count 0 + 처음 글자, 10번 이상이면 <code>config(fg="red")</code>. 예제2: 나이 Entry 추가, Enter 키(<code>bind("&lt;Return&gt;", ...)</code>, 11주차). 예제3: [C] 버튼으로 모두 지우기, 정수 결과를 정수로 보이기. 예제4: '시럽'(+300원) 옵션 추가(변수 1개, 체크 상자 1개, calcprice 수정), [초기화] 버튼(<code>self.size.set("M")</code>). 가격이 바뀌면 PRICES 한 곳만 고치면 된다(유지보수).</div>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 59</span> 실습용 파일의 각 메소드에 <code># here todo</code> 아래 <code>pass</code> 가 들어 있는 이유는?
+<ol class="ch" data-a="4"><li>메소드를 한 번만 실행되게 하려고</li><li>콜백을 등록하려고</li><li>창을 닫지 않게 하려고</li><li>비어 있는 메소드가 오류(문법 오류)를 내지 않도록 자리만 채운 것</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ 비어 있는 메소드가 오류(문법 오류)를 내지 않도록 자리만 채운 것</p><p>해설: 함수 본문이 주석뿐이면 문법 오류다. 코드를 채운 뒤에는 pass 를 지워도 된다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 20</span> 실습1 makelabel 의 빈칸을 채우시오.
+<pre><code>def makelabel(self):
+    self.label = tk.Label(self.root, text="버튼을 눌러 보세요",
+                          font=("맑은 고딕", 14), fg="navy")
+    ____________________          # 위아래 여백 20 으로 배치</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>self.label.pack(pady=20)</code></p><p>해설: 만들기와 배치를 두 줄로 나눠야 self.label 에 위젯이 저장된다. 한 줄로 <code>tk.Label(...).pack()</code> 하면 None 이 저장된다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 21</span> 실습1 onclick: 버튼을 누를 때마다 "1번 눌렀습니다", "2번 눌렀습니다" … 로 바뀌도록 두 줄을 쓰시오. (self.count 는 __init__ 에서 0 으로 시작)</summary>
+<div class="sol"><p class="ans">답:</p><pre><code>self.count += 1
+self.label.config(text=f"{self.count}번 눌렀습니다")</code></pre><p>해설: count 를 self 속성으로 두어야 호출 사이에 값이 유지된다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 22</span> 예제1 에서 self.count 의 초기값이 0 일 때 [클릭!] 버튼을 3번 누른 뒤 Label 에 표시되는 글자는?</summary>
+<div class="sol"><p class="ans">답: <code>3번 눌렀습니다</code></p><p>해설: 0→1→2→3 으로 늘고 마지막 호출에서 Label 이 바뀐다(실행 확인: invoke 3번).</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 23</span> 실습2 greet 의 첫 줄을 완성하시오. 입력값을 읽고 앞뒤 공백을 제거한다. <code>name = self.name.________________</code></summary>
+<div class="sol"><p class="ans">답: <code>get().strip()</code></p><p>해설: self.name 은 Entry 와 연결된 StringVar. <code>self.entry.get().strip()</code> 도 결과는 같다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 60</span> 예제2(인사 프로그램)에서 입력칸에 공백 세 칸만 입력하고 [인사하기] 를 누르면 결과 Label 은?
+<ol class="ch" data-a="2"><li>안녕하세요,    님!</li><li>이름을 입력하세요</li><li>(비어 있음)</li><li>ValueError</li></ol></summary>
+<div class="sol"><p class="ans">답: ② 이름을 입력하세요</p><p>해설: strip() 으로 공백을 지우면 빈 문자열 "" 이 되어 if 분기로 간다(실행 확인).</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 61</span> 예제2 의 clear 메소드로 옳은 것은?
+<ol class="ch" data-a="3"><li><code>self.entry.delete(0)</code> 만 실행</li><li><code>self.name = ""</code>, <code>self.message = ""</code></li><li><code>self.name.set("")</code>, <code>self.message.set("")</code>, <code>self.entry.focus()</code></li><li><code>self.root.destroy()</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ③ <code>self.name.set("")</code>, <code>self.message.set("")</code>, <code>self.entry.focus()</code></p><p>해설: ① 은 한 글자만 지운다. ② 는 StringVar 객체를 문자열로 바꿔치기해 위젯과의 연결이 끊어진다(화면 그대로). ④ 는 창을 닫는다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 62</span> 실습3 makebuttons 에서 버튼 4개를 담을 Frame 을 결과 Label 위, 두 열 전체에 걸쳐 놓는 코드는?
+<ol class="ch" data-a="1"><li><code>frame.grid(row=2, column=0, columnspan=2, pady=8)</code></li><li><code>frame.pack(row=2, columnspan=2)</code></li><li><code>frame.grid(row=2, column=0, rowspan=2, pady=8)</code></li><li><code>frame.pack(side="bottom")</code></li></ol></summary>
+<div class="sol"><p class="ans">답: ① <code>frame.grid(row=2, column=0, columnspan=2, pady=8)</code></p><p>해설: root 의 다른 자식(Label, Entry, 결과 Label)이 모두 grid 이므로 Frame 도 grid 여야 한다(pack 이면 TclError). 두 열 합치기는 columnspan.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 24</span> 실습3 calculate 의 except 부분 빈칸을 채우시오.
+<pre><code>    except ValueError:
+        self.result.config(text="숫자를 입력하세요")
+    except __________________:
+        self.result.config(text="0으로 나눌 수 없습니다")</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>ZeroDivisionError</code></p><p>해설: a / b 에서 b 가 0.0 이면 ZeroDivisionError. 숫자가 아닌 입력은 float() 에서 ValueError.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 63</span> 예제3 계산기에서 수1 = 10, 수2 = 3 을 입력하고 ÷ 를 누르면 결과 Label 은? (<code>f"결과: {value:.10g}"</code>)
+<ol class="ch" data-a="3"><li>결과: 3</li><li>결과: 3.3333333333333335</li><li>결과: 3.333333333</li><li>결과: 3.33</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ 결과: 3.333333333</p><p>해설: .10g 는 유효숫자 10자리(정수부 3 포함 10자리). 12 ÷ 4 처럼 3.0 이면 소수점 없이 "3"(실행 확인).</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 64</span> 예제3 계산기에서 수1 에 abc, 수2 에 0 을 넣고 ÷ 를 눌렀다. 결과 Label 은?
+<ol class="ch" data-a="1"><li>숫자를 입력하세요</li><li>0으로 나눌 수 없습니다</li><li>두 안내문이 차례로 나온다</li><li>결과: 0</li></ol></summary>
+<div class="sol"><p class="ans">답: ① 숫자를 입력하세요</p><p>해설: try 의 첫 줄 float("abc") 에서 ValueError 가 먼저 발생해 나눗셈까지 가지 않는다. 예외는 먼저 발생한 한 개만 처리된다(실행 확인).</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 65</span> 예제3 계산기에서 수1 에 <code> 12 </code>(앞뒤 공백), 수2 에 <code>4</code> 를 넣고 + 를 누르면?
+<ol class="ch" data-a="4"><li>숫자를 입력하세요</li><li>결과: 124</li><li>결과: 16.0</li><li>결과: 16</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ 결과: 16</p><p>해설: float() 은 앞뒤 공백을 허용하므로 12.0 + 4.0 = 16.0, .10g 서식이라 "16"(실행 확인).</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">OX 14</span> 예제3 에서 add, sub, mul, div 메소드를 따로 두고 각각 self.calculate("+") 등을 호출하는 이유는 command 에 등록한 콜백이 인자를 받지 못하기 때문이다.
+<ol class="ch ox" data-a="1"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: O</p><p>해설: 인자를 직접 넘기는 방법(람다식)은 13주차. 계산 코드는 calculate(op) 하나로 모아 중복을 없앴다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">단답 25</span> 실습4 makesize 의 Radiobutton 빈칸을 채우시오.
+<pre><code>for key in self.PRICES:
+    tk.Radiobutton(box, text=f"{key} ({self.PRICES[key]:,}원)",
+                   variable=__________, value=______).pack(side="left", padx=5)</code></pre></summary>
+<div class="sol"><p class="ans">답: <code>self.size</code>, <code>key</code></p><p>해설: 세 버튼이 self.size 하나를 공유하고 value=key("S"/"M"/"L")로 구분한다. 딕셔너리를 반복하면 키가 나온다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 66</span> 예제4 makesize 에서 Radiobutton 의 text 로 화면에 보이는 첫 번째 버튼 글자는?
+<ol class="ch" data-a="2"><li>S (3000원)</li><li>S (3,000원)</li><li>S</li><li>3,000원</li></ol></summary>
+<div class="sol"><p class="ans">답: ② S (3,000원)</p><p>해설: <code>f"{key} ({self.PRICES[key]:,}원)"</code> 에서 <code>:,</code> 는 천 단위 쉼표. 딕셔너리 순서대로 S 가 먼저(실행 확인).</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">단답 26</span> 예제4 카페 주문에서 L 사이즈를 고르고 샷 추가와 휘핑을 모두 체크한 뒤 [주문하기] 를 누르면 결과 Label 의 두 줄은?</summary>
+<div class="sol"><p class="ans">답: <code>L 사이즈 + 샷 추가, 휘핑</code> / <code>합계: 5,000원</code></p><p>해설: 4000 + 500 + 500 = 5000, <code>:,</code> 로 5,000. 옵션 리스트를 ", ".join 으로 잇고 앞에 " + " 를 붙인다(실행 확인).</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 67</span> 예제4 에서 S 사이즈와 샷 추가만 선택하고 [주문하기] 를 눌렀을 때 결과 Label 의 글자는?
+<ol class="ch" data-a="3"><li>S 사이즈 + 샷 추가, 휘핑 / 합계: 4,000원</li><li>S 사이즈, 샷 추가 / 합계: 3,500원</li><li>S 사이즈 + 샷 추가 / 합계: 3,500원</li><li>S 사이즈 + 샷 추가 / 합계: 3500원</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ S 사이즈 + 샷 추가 / 합계: 3,500원</p><p>해설: 3000 + 500. 옵션이 하나뿐이면 join 결과에 쉼표가 없고, 합계는 천 단위 쉼표 서식(실행 확인).</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">객관식 68</span> 예제4 의 calcprice 를 다음처럼 잘못 썼다. 각각의 결과로 옳은 것은?
+<pre><code>(가) price = self.PRICES[self.size]
+(나) if self.shot:
+         price += self.OPTION_PRICE</code></pre>
+<ol class="ch" data-a="2"><li>(가) KeyError / (나) 체크하지 않으면 더하지 않는다</li><li>(가) TypeError / (나) 체크 여부와 상관없이 항상 500 을 더한다</li><li>(가) 정상 / (나) 항상 500 을 더한다</li><li>(가) TypeError / (나) 체크하지 않으면 더하지 않는다</li></ol></summary>
+<div class="sol"><p class="ans">답: ② (가) TypeError / (나) 체크 여부와 상관없이 항상 500 을 더한다</p><p>해설: (가) StringVar 객체는 딕셔너리 키가 될 수 없다(<code>TypeError: unhashable type: 'StringVar'</code>, 실행 확인). (나) BooleanVar 객체 자체는 False 값이어도 참으로 취급된다(실행 확인). 둘 다 .get() 을 붙여야 한다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 7</span> 실습4 의 calcprice 메소드를 작성하시오. 선택된 사이즈의 기본 가격(self.PRICES)에, 체크된 옵션(self.shot, self.whip)마다 self.OPTION_PRICE 를 더해 정수로 돌려준다.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><pre><code>def calcprice(self):
+    price = self.PRICES[self.size.get()]
+    if self.shot.get():
+        price += self.OPTION_PRICE
+    if self.whip.get():
+        price += self.OPTION_PRICE
+    return price</code></pre><ul><li>self.size.get() 으로 키를 읽음(변수 객체 자체 X)</li><li>if 문에 .get() 사용</li><li>print/config 가 아니라 return (M 이면 3500, 옵션 둘이면 4500)</li></ul></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 8</span> 실습2 makebuttons 를 작성하시오. root 아래에 Frame 을 만들어 배치하고, 그 안에 [인사하기](self.greet 호출)와 [지우기](self.clear 호출) 버튼을 왼쪽부터 나란히(padx=5) 놓는다.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><pre><code>def makebuttons(self):
+    frame = tk.Frame(self.root)
+    frame.pack()
+    tk.Button(frame, text="인사하기", command=self.greet).pack(side="left", padx=5)
+    tk.Button(frame, text="지우기", command=self.clear).pack(side="left", padx=5)</code></pre><ul><li>버튼의 부모가 frame</li><li>command 에 self. 를 붙이고 괄호 없음</li><li>side="left" 로 가로 나열</li></ul></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 9</span> 예제1 도전과제: [초기화] 버튼의 콜백 reset 을 작성하시오. count 를 0 으로 되돌리고 Label 을 처음 글자 "버튼을 눌러 보세요" 로 바꾼다. 또 onclick 에 "10번 이상 누르면 글자색을 red 로" 하는 코드를 덧붙이시오.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><pre><code>def reset(self):
+    self.count = 0
+    self.label.config(text="버튼을 눌러 보세요")
+
+def onclick(self):
+    self.count += 1
+    self.label.config(text=f"{self.count}번 눌렀습니다")
+    if self.count &gt;= 10:
+        self.label.config(fg="red")</code></pre><ul><li>self.count 에 대입 (지역 변수 count = 0 은 안 됨)</li><li>config(text=...), config(fg="red")</li><li>버튼 등록은 command=self.reset (괄호 없음). 초기화 때 fg="navy" 로 되돌리면 더 좋다</li></ul></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 10</span> 예제4 도전과제: '시럽 추가(+300원)' 옵션을 넣으려 한다. ① __init__ 에 추가할 변수, ② makeoption 에 추가할 위젯, ③ calcprice 에 추가할 코드를 각각 쓰시오.</summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><pre><code># ① __init__
+self.syrup = tk.BooleanVar(value=False)
+# ② makeoption (box 안)
+tk.Checkbutton(box, text="시럽 추가(+300원)", variable=self.syrup).pack(anchor="w")
+# ③ calcprice (return 전에)
+if self.syrup.get():
+    price += 300</code></pre><ul><li>변수 1개(BooleanVar), 체크 상자 1개(variable= 연결), calcprice 수정</li><li>if 에 .get() 사용</li><li>(선택) order 의 options 에 "시럽" append, 300 은 클래스 변수 SYRUP_PRICE = 300 으로 두면 유지보수가 쉽다</li></ul></div></details>
+
+<h3 id="w10-debug">10-13) 디버깅: GUI 오류 메시지 읽기</h3>
+<pre><code>Exception in Tkinter callback
+Traceback (most recent call last):
+  File "tkinter/__init__.py", line 1967, in __call__
+    return self.func(*args)
+  File "app.py", line 8, in calc
+    n = int(self.entry.get())
+ValueError: invalid literal for int() with base 10: ''</code></pre>
+<ol>
+<li>첫 줄 <code>Exception in Tkinter callback</code>: 콜백 안에서 난 오류.</li>
+<li>마지막 줄: 오류 종류(ValueError)와 이유.</li>
+<li>내 파일 줄(app.py, 8행, calc 안): 고칠 곳. tkinter 파일(tkinter/__init__.py) 줄은 내부 코드이므로 무시.</li>
+</ol>
+<p>오류가 나도 <b>창은 그대로 남아 있으므로</b> 콘솔을 꼭 확인한다.</p>
+<table>
+<tr><th>오류 메시지</th><th>원인</th><th>해결</th></tr>
+<tr><td>TclError: cannot use geometry manager grid inside . which already has slaves managed by pack</td><td>같은 부모에서 pack 과 grid 혼용</td><td>Frame 으로 영역 분리</td></tr>
+<tr><td>AttributeError: 'NoneType' object has no attribute 'config'</td><td>Label(...).pack() 을 한 줄로 써서 변수가 None</td><td>만들기와 배치를 분리</td></tr>
+<tr><td>NameError: name 'label' is not defined</td><td>다른 메소드에서 지역 변수를 사용</td><td>self.label 로 저장</td></tr>
+<tr><td>AttributeError: 'A' object has no attribute 'root'</td><td>self.root 저장 전에 사용</td><td>__init__ 첫 줄에서 저장</td></tr>
+<tr><td>ValueError: invalid literal for int()</td><td>Entry 의 문자열이 숫자 모양이 아님</td><td>try-except ValueError</td></tr>
+<tr><td>RecursionError (Tk 상속)</td><td>super().__init__() 를 호출하지 않음</td><td>__init__ 첫 줄에 호출</td></tr>
+</table>
+<pre><code>def calc(self):
+    print("calc 호출됨")
+    print("입력값:", repr(self.entry.get()))   # repr 은 따옴표까지 보여줌 → '' 와 공백 구분</code></pre>
+<table>
+<tr><th>체크리스트: 증상</th><th>점검</th></tr>
+<tr><td>창이 안 뜬다</td><td>mainloop() 를 호출했는가?</td></tr>
+<tr><td>위젯이 안 보인다</td><td>pack()/grid() 를 호출했는가?</td></tr>
+<tr><td>버튼이 반응 없다</td><td>command= 에 괄호가 없는가? self. 를 붙였는가?</td></tr>
+<tr><td>글자가 안 바뀐다</td><td>config 대상이 올바른 위젯인가?</td></tr>
+<tr><td>오류 메시지</td><td>콘솔의 마지막 줄을 읽었는가?</td></tr>
+</table>
+<p>문제를 만나면 한 번에 하나씩 고치고 매번 실행해서 확인한다. 실습 순서: 실습용 파일 열기 → # here todo 위 힌트 주석 읽기 → 코드 채우고 pass 지우기(메소드마다 실행) → main() 아래 예상 결과와 비교 → 막히면 예제 파일과 비교(베끼기보다 차이점 찾기).</p>
+
+<details class="ex" data-lv="1"><summary><span class="tag">객관식 69</span> 콘솔에 <code>Exception in Tkinter callback</code> 으로 시작하는 Traceback 이 나왔다. 고칠 곳을 찾을 때 가장 먼저 봐야 하는 줄은?
+<ol class="ch" data-a="3"><li>첫 줄 Exception in Tkinter callback</li><li>tkinter/__init__.py 가 나오는 줄</li><li>내가 만든 파일(예: app.py, 8행, calc)이 나오는 줄</li><li>Traceback (most recent call last) 줄</li></ol></summary>
+<div class="sol"><p class="ans">답: ③ 내가 만든 파일(예: app.py, 8행, calc)이 나오는 줄</p><p>해설: 첫 줄은 콜백 안 오류라는 뜻, 마지막 줄은 오류 종류와 이유. tkinter 파일의 줄은 내부 코드이므로 무시하고 내 파일 줄부터 읽는다.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">OX 15</span> 버튼 콜백 안에서 ValueError 가 발생하면 tkinter 창이 즉시 닫히고 프로그램이 끝난다.
+<ol class="ch ox" data-a="2"><li>O</li><li>X</li></ol></summary>
+<div class="sol"><p class="ans">답: X</p><p>해설: 콘솔에 Exception in Tkinter callback 이 출력되지만 창은 그대로 남아 있다. 그래서 콘솔을 꼭 확인해야 한다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 70</span> 오류와 해결 방법의 연결이 옳지 <b>않은</b> 것은?
+<ol class="ch" data-a="4"><li>TclError … geometry manager - Frame 으로 영역 분리</li><li>AttributeError: 'NoneType' … 'config' - 만들기와 배치를 두 줄로 분리</li><li>RecursionError (Tk 상속) - __init__ 첫 줄에 super().__init__()</li><li>NameError: name 'label' is not defined - global label 선언</li></ol></summary>
+<div class="sol"><p class="ans">답: ④ NameError: name 'label' is not defined - global label 선언</p><p>해설: 클래스에서 다른 메소드의 지역 변수를 쓴 것이므로 <b>self.label</b> 로 저장해야 한다.</p></div></details>
+
+<details class="ex" data-lv="2"><summary><span class="tag">객관식 71</span> "버튼을 눌러도 아무 반응이 없고, 프로그램 시작 직후 콜백이 한 번 실행된 흔적이 있다." 가장 유력한 원인은?
+<ol class="ch" data-a="1"><li><code>command=self.onclick()</code> 처럼 괄호를 붙였다</li><li>mainloop() 를 호출하지 않았다</li><li>같은 부모에서 pack 과 grid 를 섞었다</li><li>geometry 를 지정하지 않았다</li></ol></summary>
+<div class="sol"><p class="ans">답: ① <code>command=self.onclick()</code> 처럼 괄호를 붙였다</p><p>해설: 버튼을 만드는 순간 실행되고 반환값 None 이 등록된다. mainloop 가 없으면 창이 안 뜨고, 혼용은 TclError.</p></div></details>
+
+<details class="ex" data-lv="1"><summary><span class="tag">단답 27</span> 입력값이 빈 문자열인지 공백인지 구분하려고 따옴표까지 보여주는 출력을 쓰려 한다. 빈칸의 내장 함수는? <code>print("입력값:", ______(self.entry.get()))</code></summary>
+<div class="sol"><p class="ans">답: <code>repr</code></p><p>해설: repr('') 은 <code>''</code>, repr(' ') 은 <code>' '</code> 로 보여 구분된다.</p></div></details>
+
+<details class="ex" data-lv="3"><summary><span class="tag">서술 11</span> 다음 콘솔 메시지가 나왔다. 원인과 고치는 방법을 쓰시오.
+<pre><code>Exception in Tkinter callback
+  ...
+  File "app.py", line 8, in calc
+    n = int(self.entry.get())
+ValueError: invalid literal for int() with base 10: ''</code></pre></summary>
+<div class="sol"><p class="ans">모범답안 핵심:</p><p>calc 콜백(app.py 8행)에서 Entry 가 비어 있어 get() 이 빈 문자열 '' 을 돌려주었고, int('') 가 ValueError 를 냈다. 변환 부분을 try 로 감싸고 except ValueError 에서 "숫자를 입력하세요" 같은 안내를 Label 에 보여준다.</p><pre><code>try:
+    n = int(self.entry.get())
+except ValueError:
+    self.result.config(text="숫자를 입력하세요")</code></pre><ul><li>콜백 안 오류, 내 파일 8행 calc</li><li>빈 문자열 → int 변환 실패</li><li>try-except ValueError 로 안내</li></ul></div></details>
+</section>
